@@ -17,6 +17,10 @@ export class User {
   password: string;
   dateOfBirth: Date;
 
+  failedLoginAttempts: number;
+  lockUntil: Date | null;
+  lastFailedLoginAt: Date | null;
+
   role: UserRole;
   authProvider: AuthProvider;
   status: AccountStatus;

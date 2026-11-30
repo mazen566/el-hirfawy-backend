@@ -78,6 +78,24 @@ export class User {
   })
   authProvider: AuthProvider;
 
+  @Prop({
+    type: Number,
+    default: 0,
+  })
+  failedLoginAttempts: number;
+
+  @Prop({
+    type: Date,
+    default: null,
+  })
+  lockUntil: Date | null;
+
+  @Prop({
+    type: Date,
+    default: null,
+  })
+  lastFailedLoginAt: Date | null;
+
   @Prop({ type: String, unique: true, sparse: true })
   googleId?: string;
 

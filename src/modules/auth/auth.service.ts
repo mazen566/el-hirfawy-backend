@@ -85,14 +85,69 @@ export class AuthService {
     const user = await this.userRepository.getOne({
       email: loginDTO.email.trim().toLowerCase(),
     });
-    const match = await bcrypt.compare(
-      loginDTO.password,
-      user?.password || ' ',
-    );
-    if (!user) throw new UnauthorizedException('User is not registered');
-    if (user?.status !== AccountStatus.ACTIVE)
+
+    if (!user) throw new UnauthorizedException('Invalid email or password');
+
+    const now = new Date();
+
+    if (user.lockUntil && user.lockUntil > now) {
+      const remainingTime = Math.ceil(
+        (user.lockUntil.getTime() - now.getTime()) / 60000,
+      );
+
+      throw new UnauthorizedException(
+        `Too many failed login attempts. Try again after ${remainingTime} minute(s).`,
+      );
+    }
+
+    let failedAttempts = user.failedLoginAttempts ?? 0;
+
+    if (user.lockUntil && user.lockUntil <= now) {
+      failedAttempts = 0;
+
+      await this.userRepository.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            failedLoginAttempts: 0,
+            lockUntil: null,
+            lastFailedLoginAt: null,
+          },
+        },
+      );
+    }
+
+    if (user.status !== AccountStatus.ACTIVE)
       throw new UnauthorizedException('Account is not active');
-    if (!match) throw new UnauthorizedException('Invalid password');
+
+    const match = await bcrypt.compare(loginDTO.password, user.password);
+    if (!match) {
+      failedAttempts += 1;
+
+      const updateData: any = {
+        failedLoginAttempts: failedAttempts,
+        lastFailedLoginAt: now,
+      };
+
+      if (failedAttempts >= 5)
+        updateData.lockUntil = new Date(now.getTime() + 15 * 60 * 1000);
+
+      await this.userRepository.updateOne(
+        { _id: user._id },
+        {
+          $set: updateData,
+        },
+      );
+
+      if (failedAttempts >= 5) {
+        throw new UnauthorizedException(
+          'Too many failed login attempts. Your account is locked for 15 minutes.',
+        );
+      }
+
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
     const accessToken = this.jwtService.sign(
       {
         _id: user._id,
@@ -104,6 +159,7 @@ export class AuthService {
         expiresIn: '15m',
       },
     );
+
     const refreshToken = this.jwtService.sign(
       {
         _id: user._id,
@@ -115,12 +171,19 @@ export class AuthService {
     );
 
     const hashedRefreshToken = await bcrypt.hash(refreshToken, 10);
+
     await this.userRepository.updateOne(
       { _id: user._id },
       {
-        refreshToken: hashedRefreshToken,
+        $set: {
+          refreshToken: hashedRefreshToken,
+          failedLoginAttempts: 0,
+          lockUntil: null,
+          lastFailedLoginAt: null,
+        },
       },
     );
+
     return { accessToken, refreshToken };
   }
 

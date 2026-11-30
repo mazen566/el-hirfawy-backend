@@ -53,6 +53,10 @@ export class AuthFactoryService {
     customer.phone = registerDto.phone.trim();
     customer.password = await bcrypt.hash(registerDto.password, 10);
 
+    customer.failedLoginAttempts = 0;
+    customer.lockUntil = null;
+    customer.lastFailedLoginAt = null;
+
     customer.dateOfBirth = new Date(registerDto.dateOfBirth);
 
     customer.role = UserRole.CUSTOMER;
@@ -84,6 +88,10 @@ export class AuthFactoryService {
     provider.email = registerDto.email.trim().toLowerCase();
     provider.phone = registerDto.phone.trim();
     provider.password = await bcrypt.hash(registerDto.password, 10);
+
+    provider.failedLoginAttempts = 0;
+    provider.lockUntil = null;
+    provider.lastFailedLoginAt = null;
 
     provider.dateOfBirth = new Date(registerDto.dateOfBirth);
 
