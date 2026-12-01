@@ -47,16 +47,16 @@ export class UserController {
     return this.userService.getProfileImage(user._id.toString());
   }
 
+  @Get('all-users')
+  @Auth()
+  async getAllUsers() {
+    return this.userService.getAllUsers();
+  }
+
   @Get(':id')
   @Auth()
   async getUserById(@Param('id') id: string) {
     return this.userService.getUserById(id);
-  }
-
-  @Auth()
-  @Get('all-users')
-  async getAllUsers() {
-    return this.userService.getAllUsers();
   }
 
   @Delete(':id')
