@@ -49,14 +49,17 @@ export class AuthService {
     if (UserExist) throw new ConflictException('User already exists');
 
     const createdUser = await this.userRepository.create(user);
+
     await sendMail({
       to: user.email,
       subject: 'Account Verification',
-      html: `<h1>your otp is ${user.otp}</h1>`,
+      html: `<h1>Your OTP is ${user.otp}</h1>`,
     });
+
     const { password, otp, otpExpiry, refreshToken, ...userObj } = JSON.parse(
       JSON.stringify(createdUser),
     );
+
     return userObj as User;
   }
 
