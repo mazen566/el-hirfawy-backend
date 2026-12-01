@@ -53,6 +53,7 @@ export class UserController {
     return this.userService.getUserById(id);
   }
 
+  @Auth()
   @Get('all-users')
   async getAllUsers() {
     return this.userService.getAllUsers();
