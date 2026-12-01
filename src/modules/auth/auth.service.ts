@@ -357,18 +357,22 @@ export class AuthService {
   }
 
   async resendOtp(resendOtpDto: ResendOtpDto) {
-    const email = resendOtpDto.email.trim();
-    const user = await this.userRepository.getOne({
-      email,
-    });
+    const email = resendOtpDto.email.trim().toLowerCase();
 
-    if (!user) throw new NotFoundException('User not found');
-    if (user.emailVerified)
+    const user = await this.userRepository.getOne({ email });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (user.emailVerified) {
       throw new BadRequestException('Account is already verified');
+    }
 
     const otp = generateOTP();
     const otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
 
+    // Update OTP in database
     await this.userRepository.updateOne(
       { _id: user._id },
       {
@@ -378,11 +382,30 @@ export class AuthService {
         },
       },
     );
-    await sendMail({
+
+    // Send OTP email
+    const info = await sendMail({
+      from: process.env.EMAIL,
       to: user.email,
       subject: 'Account Verification',
-      html: `<h1>your otp is ${otp}</h1>`,
+      html: `
+      <h1>Account Verification</h1>
+      <p>Your new OTP is:</p>
+      <h2>${otp}</h2>
+      <p>This OTP expires in 5 minutes.</p>
+    `,
     });
+
+    console.log('Resend OTP email result:', {
+      messageId: info.messageId,
+      accepted: info.accepted,
+      rejected: info.rejected,
+      response: info.response,
+    });
+
+    return {
+      message: 'OTP sent successfully',
+    };
   }
 
   private readonly googleClient = new OAuth2Client(
