@@ -1,33 +1,20 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
+import { Auth, User, UserRole } from '../../common/index.js';
 import { ProviderService } from './provider.service.js';
-import { CreateProviderDto } from './dto/create-provider.dto.js';
 
-@Controller('provider')
+@Controller('providers')
 export class ProviderController {
   constructor(private readonly providerService: ProviderService) {}
 
-  @Post()
-  create(@Body() createProviderDto: CreateProviderDto) {
-    return this.providerService.create(createProviderDto);
-  }
+  @Get('nearby')
+  @Auth(UserRole.CUSTOMER)
+  async getNearbyProviders(@User() user: any) {
+    const providers = await this.providerService.getNearbyProviders(user._id);
 
-  @Get()
-  findAll() {
-    return this.providerService.findAll();
-  }
-
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.providerService.findOne(+id);
-  }
-
-  // @Patch(':id')
-  // update(@Param('id') id: string, @Body() updateProviderDto: UpdateProviderDto) {
-  //   return this.providerService.update(+id, updateProviderDto);
-  // }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.providerService.remove(+id);
+    return {
+      success: true,
+      message: 'Nearby providers retrieved successfully',
+      data: providers,
+    };
   }
 }
