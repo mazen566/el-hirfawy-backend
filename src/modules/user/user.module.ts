@@ -8,10 +8,11 @@ import { UserMongoModule } from '../../shared/index.js';
 import { JwtService } from '@nestjs/jwt';
 import { CloudinaryService } from '../../common/index.js';
 import { AiVerificationService } from '../ai/ai.service.js';
+import { AiModule } from '../ai/ai.module.js';
 
 @Module({
-  imports: [UserMongoModule],
+  imports: [UserMongoModule, AiModule],
   controllers: [UserController],
-  providers: [UserService, JwtService, CloudinaryService, AiVerificationService],
+  providers: [UserService, JwtService, CloudinaryService],
 })
 export class UserModule {}

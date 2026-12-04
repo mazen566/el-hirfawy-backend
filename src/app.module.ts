@@ -11,6 +11,7 @@ import { ProviderModule } from './modules/provider/provider.module.js';
 import { ServiceRequestModule } from './modules/service-request/service-request.module.js';
 import { UserModule } from './modules/user/user.module.js';
 import { UserMongoModule } from './shared/index.js';
+import { AiModule } from './modules/ai/ai.module.js';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { UserMongoModule } from './shared/index.js';
     AdminModule,
     CategoriesModule,
     ServiceRequestModule,
+    AiModule
   ],
   controllers: [AppController],
   providers: [AppService],

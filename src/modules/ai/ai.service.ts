@@ -6,6 +6,7 @@ import {
 
 import axios from 'axios';
 import FormData from 'form-data';
+import { CategoryService } from '../categories/categories.service.js';
 
 interface AiFaceMatchResponse {
   success: boolean;
@@ -16,6 +17,8 @@ interface AiFaceMatchResponse {
 
 @Injectable()
 export class AiVerificationService {
+  constructor(private readonly categoryService: CategoryService) {}
+
   async verifyIdentity(
     idImage: Express.Multer.File,
     selfieImage: Express.Multer.File,
@@ -78,5 +81,15 @@ export class AiVerificationService {
 
       throw error;
     }
+  }
+
+  async getAvailableCategories() {
+    const categories = await this.categoryService.findAll();
+
+    return categories.map((category) => ({
+      id: category._id.toString(),
+      name: category.name,
+      description: category.description,
+    }));
   }
 }
