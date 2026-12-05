@@ -5,13 +5,15 @@ import { Connection } from 'mongoose';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AdminModule } from './modules/admin/admin.module.js';
+import { AiModule } from './modules/ai/ai.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
+import { OfferModule } from './modules/offers/offer.module.js';
+import { ProviderOfferQuotaModule } from './modules/provider-offer-quota/provider-offer-quota.module.js';
 import { ProviderModule } from './modules/provider/provider.module.js';
 import { ServiceRequestModule } from './modules/service-request/service-request.module.js';
 import { UserModule } from './modules/user/user.module.js';
 import { UserMongoModule } from './shared/index.js';
-import { AiModule } from './modules/ai/ai.module.js';
 
 @Module({
   imports: [
@@ -38,7 +40,9 @@ import { AiModule } from './modules/ai/ai.module.js';
     AdminModule,
     CategoriesModule,
     ServiceRequestModule,
-    AiModule
+    AiModule,
+    OfferModule,
+    ProviderOfferQuotaModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,0 +1,83 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Schema as MongooseSchema, Types } from 'mongoose';
+import { OfferCloseReason, OfferStatus } from '../../common/index.js';
+
+@Schema({
+  timestamps: true,
+  toJSON: { virtuals: true },
+  toObject: { virtuals: true },
+})
+export class Offer {
+  @Prop({
+    type: MongooseSchema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+  })
+  provider: Types.ObjectId;
+
+  @Prop({
+    type: MongooseSchema.Types.ObjectId,
+    ref: 'ServiceRequest',
+    required: true,
+  })
+  serviceRequest: Types.ObjectId;
+
+  @Prop({
+    type: Number,
+    required: true,
+    min: 1,
+    validate: {
+      validator: Number.isInteger,
+      message: 'Proposed price must be an integer.',
+    },
+  })
+  proposedPricePiastres: number;
+
+  @Prop({
+    type: String,
+    enum: OfferStatus,
+    default: OfferStatus.PENDING,
+    required: true,
+  })
+  status: OfferStatus;
+
+  @Prop({
+    type: String,
+    enum: OfferCloseReason,
+    required: false,
+  })
+  closeReason?: OfferCloseReason;
+
+  @Prop({
+    type: Date,
+    required: true,
+  })
+  expiresAt: Date;
+}
+
+export const OfferSchema = SchemaFactory.createForClass(Offer);
+
+// At most one accepted offer per service request.
+OfferSchema.index(
+  { serviceRequest: 1, status: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: OfferStatus.ACCEPTED,
+    },
+  },
+);
+
+// A provider cannot have two pending offers for the same request.
+OfferSchema.index(
+  { provider: 1, serviceRequest: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: OfferStatus.PENDING,
+    },
+  },
+);
+
+OfferSchema.index({ provider: 1, status: 1, createdAt: -1 });
+OfferSchema.index({ expiresAt: 1 });

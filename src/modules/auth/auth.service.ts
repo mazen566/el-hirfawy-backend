@@ -13,8 +13,8 @@ import {
   AccountStatus,
   AuthProvider,
   generateOTP,
-  UserRole,
   sendMail,
+  UserRole,
 } from '../../common/index.js';
 import { UserRepository } from '../../models/index.js';
 import { ChangePasswordDto } from './dto/changePassword.dto.js';
@@ -42,16 +42,26 @@ export class AuthService {
     if (user.role === UserRole.ADMIN)
       throw new BadRequestException('Admin registration is not allowed');
 
-    const UserExist = await this.userRepository.getOne({
-      email: user.email.trim().toLowerCase(),
-      phone: user.phone.trim(),
+    const normalizedEmail = user.email.trim().toLowerCase();
+    const normalizedPhone = user.phone.trim();
+
+    const emailExists = await this.userRepository.getOne({
+      email: normalizedEmail,
     });
-    if (UserExist) throw new ConflictException('User already exists');
+
+    if (emailExists) throw new ConflictException('Email is already registered');
+
+    const phoneExists = await this.userRepository.getOne({
+      phone: normalizedPhone,
+    });
+
+    if (phoneExists)
+      throw new ConflictException('Phone number is already registered');
 
     const createdUser = await this.userRepository.create(user);
 
     await sendMail({
-      to: user.email,
+      to: normalizedEmail,
       subject: 'Account Verification',
       html: `<h1>Your OTP is ${user.otp}</h1>`,
     });

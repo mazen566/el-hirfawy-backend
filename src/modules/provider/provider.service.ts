@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { QueryFilter, Types } from 'mongoose';
-import { UserRole } from '../../common/index.js';
+import { UserRole, VerificationStatus } from '../../common/index.js';
 import {
   Provider,
   ProviderRepository,
@@ -63,6 +63,7 @@ export class ProviderService {
 
     // 3. Find providers within 15 KM
     const filter = {
+      verificationStatus: VerificationStatus.APPROVED,
       location: {
         $near: {
           $geometry: {
@@ -77,15 +78,16 @@ export class ProviderService {
     const providers = await this.providerRepository.getAll(
       filter,
       {
-        password: 0,
-        otp: 0,
-        otpExpiry: 0,
-        refreshToken: 0,
-        idCardImageKey: 0,
-        selfieImageKey: 0,
-        aiResult: 0,
-        verifiedBy: 0,
-        rejectionReason: 0,
+        _id: 1,
+        firstName: 1,
+        lastName: 1,
+        address: 1,
+        location: 1,
+        service: 1,
+        experience: 1,
+        ratingAvg: 1,
+        ratingCount: 1,
+        availabilityStatus: 1,
       },
       {},
       {
