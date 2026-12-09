@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { AbstractRepository } from '../abstract.repository.js';
 import { Provider } from './provider.schema.js';
 
@@ -10,5 +10,16 @@ export class ProviderRepository extends AbstractRepository<Provider> {
     @InjectModel(Provider.name) private readonly providerModel: Model<Provider>,
   ) {
     super(providerModel);
+  }
+
+  async incrementCompletedServices(
+    providerId: Types.ObjectId,
+    session: ClientSession,
+  ) {
+    return this.providerModel.findByIdAndUpdate(
+      providerId,
+      { $inc: { totalCompletedServices: 1 } },
+      { session, new: true },
+    );
   }
 }

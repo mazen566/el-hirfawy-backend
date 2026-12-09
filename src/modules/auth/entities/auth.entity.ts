@@ -37,9 +37,10 @@ export class User {
   } | null;
 
   address: {
-    governorate: string;
     district: string;
-    street: string;
+    street?: string | null;
+    apartment?: string | null;
+    floor?: string | null;
   } | null;
 
   profileImageKey: string | null;
@@ -49,7 +50,8 @@ export class Customer extends User {}
 
 export class Provider extends User {
   service: string | null;
-  experience: string | null;
+  experience: number | null;
+  bio: string | null;
 
   idCardImageKey: string | null;
   selfieImageKey: string | null;
@@ -61,10 +63,10 @@ export class Provider extends User {
   ratingCount: number;
   totalCompletedServices: number;
 
-  workingHours: {
-    from: string;
-    to: string;
-  } | null;
+  // workingHours: {
+  //   from: string;
+  //   to: string;
+  // } | null;
 
   // serviceAreas: any[];
 }

@@ -86,9 +86,10 @@ describe('UserService', () => {
     const userId = 'user-id';
 
     const address = {
-      governorate: 'Giza',
       district: 'Oseem',
       street: 'Main Street',
+      apartment: '12',
+      floor: '2',
     };
 
     // Customer profile completion
@@ -180,9 +181,10 @@ describe('UserService', () => {
       await expect(
         userService.completeProfile(userId, {
           address: {
-            governorate: 'Giza',
-            district: '',
+            district: 'Oseem',
             street: 'Main Street',
+            apartment: '12',
+            floor: '2',
           },
         } as any),
       ).rejects.toThrow(BadRequestException);

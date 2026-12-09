@@ -12,8 +12,11 @@ export class Provider extends User {
   @Prop({ type: String, trim: true, default: null })
   service: string | null;
 
+  @Prop({ type: Number, default: null, min: 0 })
+  experience: number | null;
+
   @Prop({ type: String, default: null })
-  experience: string | null;
+  bio: string | null;
 
   // Verification
 
@@ -87,17 +90,17 @@ export class Provider extends User {
 
   // Working Hours
 
-  @Prop({
-    type: {
-      from: { type: String, required: true },
-      to: { type: String, required: true },
-    },
-    default: null,
-  })
-  workingHours: {
-    from: string;
-    to: string;
-  } | null;
+  // @Prop({
+  //   type: {
+  //     from: { type: String, required: true },
+  //     to: { type: String, required: true },
+  //   },
+  //   default: null,
+  // })
+  // workingHours: {
+  //   from: string;
+  //   to: string;
+  // } | null;
 
   // Service Areas
 

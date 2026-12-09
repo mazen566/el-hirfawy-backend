@@ -9,7 +9,7 @@ import { InjectConnection } from '@nestjs/mongoose';
 import type { ClientSession, Connection } from 'mongoose';
 import { Types } from 'mongoose';
 import { BookingStatus, UserRole } from '../../common/index.js';
-import { BookingRepository } from '../../models/index.js';
+import { BookingRepository, ProviderRepository } from '../../models/index.js';
 
 const PLATFORM_FEE_RATE = 0.15;
 
@@ -17,6 +17,7 @@ const PLATFORM_FEE_RATE = 0.15;
 export class BookingService {
   constructor(
     private readonly bookingRepository: BookingRepository,
+    private readonly providerRepository: ProviderRepository,
     @InjectConnection()
     private readonly connection: Connection,
   ) {}
@@ -183,6 +184,18 @@ export class BookingService {
           throw new ConflictException(
             'Confirmation could not be saved. Please try again.',
           );
+        }
+
+        if (otherPartyConfirmed) {
+          const providerUpdated =
+            await this.providerRepository.incrementCompletedServices(
+              booking.providerId,
+              session,
+            );
+
+          if (!providerUpdated) {
+            throw new NotFoundException('Provider not found');
+          }
         }
 
         result = updated;

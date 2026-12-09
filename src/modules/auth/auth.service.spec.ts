@@ -7,15 +7,28 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
+import { AccountStatus, UserRole } from '../../common/index.js';
+import { UserRepository } from '../../models/index.js';
 import { AuthService } from './auth.service.js';
 import { AuthFactoryService } from './factory/index.js';
 import { TokenService } from './token.service.js';
-import { AccountStatus, UserRole } from '../../common/index.js';
-import { UserRepository } from '../../models/index.js';
 
 const mocks = vi.hoisted(() => ({
   sendMail: vi.fn(),
+  verifyIdToken: vi.fn(),
 }));
+
+vi.mock('google-auth-library', () => {
+  class MockOAuth2Client {
+    verifyIdToken = mocks.verifyIdToken;
+
+    constructor(..._args: unknown[]) {}
+  }
+
+  return {
+    OAuth2Client: MockOAuth2Client,
+  };
+});
 
 vi.mock('../../common/index.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../common/index.js')>();
@@ -40,6 +53,10 @@ describe('AuthService', () => {
   let tokenService: {
     issueTokens: ReturnType<typeof vi.fn>;
   };
+  let authFactoryService: {
+    createCustomer: ReturnType<typeof vi.fn>;
+    createProvider: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -59,6 +76,11 @@ describe('AuthService', () => {
       issueTokens: vi.fn(),
     };
 
+    authFactoryService = {
+      createCustomer: vi.fn(),
+      createProvider: vi.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -72,10 +94,7 @@ describe('AuthService', () => {
         },
         {
           provide: AuthFactoryService,
-          useValue: {
-            createCustomer: vi.fn(),
-            createProvider: vi.fn(),
-          },
+          useValue: authFactoryService,
         },
         {
           provide: TokenService,
@@ -116,8 +135,10 @@ describe('AuthService', () => {
 
       const result = await authService.register(user as any);
 
-      expect(userRepository.getOne).toHaveBeenCalledWith({
+      expect(userRepository.getOne).toHaveBeenNthCalledWith(1, {
         email: 'test@example.com',
+      });
+      expect(userRepository.getOne).toHaveBeenNthCalledWith(2, {
         phone: '01000000000',
       });
 
@@ -338,7 +359,109 @@ describe('AuthService', () => {
           email: 'test@example.com',
           password: 'WrongPassword',
         } as any),
-      ).rejects.toThrow('Invalid password');
+      ).rejects.toThrow('Invalid email or password');
+    });
+
+    // Failed login attempts must be incremented
+    it('should increment failed login attempts when password is incorrect', async () => {
+      const user = {
+        _id: 'user-id',
+        password: await bcrypt.hash(password, 10),
+        status: AccountStatus.ACTIVE,
+        failedLoginAttempts: 2,
+      };
+      userRepository.getOne.mockResolvedValue(user);
+      userRepository.updateOne.mockResolvedValue({});
+
+      await expect(
+        authService.login({
+          email: 'test@example.com',
+          password: 'WrongPassword',
+        } as any),
+      ).rejects.toThrow('Invalid email or password');
+
+      expect(userRepository.updateOne).toHaveBeenCalledWith(
+        { _id: 'user-id' },
+        {
+          $set: expect.objectContaining({
+            failedLoginAttempts: 3,
+            lastFailedLoginAt: expect.any(Date),
+          }),
+        },
+      );
+    });
+
+    // Fifth failed attempt must lock the account for 15 minutes
+    it('should lock the account after the fifth failed login attempt', async () => {
+      const user = {
+        _id: 'user-id',
+        password: await bcrypt.hash(password, 10),
+        status: AccountStatus.ACTIVE,
+        failedLoginAttempts: 4,
+      };
+      userRepository.getOne.mockResolvedValue(user);
+      userRepository.updateOne.mockResolvedValue({});
+
+      await expect(
+        authService.login({
+          email: 'test@example.com',
+          password: 'WrongPassword',
+        } as any),
+      ).rejects.toThrow('Your account is locked for 15 minutes');
+
+      const update = userRepository.updateOne.mock.calls[0][1];
+      expect(update.$set.failedLoginAttempts).toBe(5);
+      expect(update.$set.lockUntil).toBeInstanceOf(Date);
+      expect(update.$set.lockUntil.getTime()).toBeGreaterThan(Date.now());
+    });
+
+    // A locked account must not be allowed to log in
+    it('should reject login while the account is locked', async () => {
+      userRepository.getOne.mockResolvedValue({
+        _id: 'user-id',
+        password: await bcrypt.hash(password, 10),
+        status: AccountStatus.ACTIVE,
+        failedLoginAttempts: 5,
+        lockUntil: new Date(Date.now() + 10 * 60 * 1000),
+      });
+
+      await expect(
+        authService.login({ email: 'test@example.com', password } as any),
+      ).rejects.toThrow(/Too many failed login attempts/);
+
+      expect(userRepository.updateOne).not.toHaveBeenCalled();
+      expect(jwtService.sign).not.toHaveBeenCalled();
+    });
+
+    // Expired lock must be cleared before continuing login
+    it('should reset expired lock data and allow a valid login', async () => {
+      const user = {
+        _id: 'user-id',
+        email: 'test@example.com',
+        password: await bcrypt.hash(password, 10),
+        role: UserRole.CUSTOMER,
+        status: AccountStatus.ACTIVE,
+        failedLoginAttempts: 5,
+        lockUntil: new Date(Date.now() - 1000),
+        lastFailedLoginAt: new Date(Date.now() - 20 * 60 * 1000),
+      };
+      userRepository.getOne.mockResolvedValue(user);
+      userRepository.updateOne.mockResolvedValue({});
+
+      await authService.login({ email: 'test@example.com', password } as any);
+
+      expect(userRepository.updateOne).toHaveBeenNthCalledWith(
+        1,
+        { _id: 'user-id' },
+        {
+          $set: {
+            failedLoginAttempts: 0,
+            lockUntil: null,
+            lastFailedLoginAt: null,
+          },
+        },
+      );
+      expect(userRepository.updateOne).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -758,6 +881,202 @@ describe('AuthService', () => {
       );
 
       expect(userRepository.updateOne).not.toHaveBeenCalled();
+    });
+  });
+
+  // ======================================================
+  // 10. GOOGLE LOGIN TESTS
+  // ======================================================
+
+  describe('googleLogin', () => {
+    const dto = {
+      idToken: 'valid-google-id-token',
+      phone: '01000000000',
+      role: UserRole.CUSTOMER,
+    };
+
+    const googlePayload = {
+      sub: 'google-user-id',
+      email: 'test@gmail.com',
+      email_verified: true,
+      given_name: 'Test',
+      family_name: 'User',
+    };
+
+    beforeEach(() => {
+      process.env.GOOGLE_CLIENT_ID = 'test-google-client-id';
+      mocks.verifyIdToken.mockResolvedValue({
+        getPayload: () => googlePayload,
+      });
+    });
+
+    it('should register a new customer and issue tokens', async () => {
+      const newUser: any = {
+        firstName: 'Test',
+        lastName: 'User',
+        email: 'test@gmail.com',
+        phone: dto.phone,
+        role: UserRole.CUSTOMER,
+      };
+      const createdUser = { ...newUser, _id: 'new-user-id' };
+
+      userRepository.getOne.mockResolvedValue(null);
+      authFactoryService.createCustomer.mockResolvedValue(newUser);
+      userRepository.create.mockResolvedValue(createdUser);
+      tokenService.issueTokens.mockResolvedValue({
+        accessToken: 'access-token',
+        refreshToken: 'refresh-token',
+      });
+
+      const result = await authService.googleLogin(dto as any);
+
+      expect(mocks.verifyIdToken).toHaveBeenCalledWith({
+        idToken: dto.idToken,
+        audience: 'test-google-client-id',
+      });
+      expect(authFactoryService.createCustomer).toHaveBeenCalled();
+      expect(userRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          googleId: googlePayload.sub,
+          authProvider: expect.anything(),
+          emailVerified: true,
+          phoneVerified: false,
+          status: AccountStatus.ACTIVE,
+        }),
+      );
+      expect(tokenService.issueTokens).toHaveBeenCalledWith(
+        expect.objectContaining({
+          _id: 'new-user-id',
+          role: UserRole.CUSTOMER,
+          email: 'test@gmail.com',
+        }),
+      );
+      expect(result).toEqual({
+        accessToken: 'access-token',
+        refreshToken: 'refresh-token',
+      });
+    });
+
+    it('should register a new provider using the provider factory', async () => {
+      const providerDto = { ...dto, role: UserRole.PROVIDER };
+      const newUser: any = {
+        firstName: 'Test',
+        lastName: 'User',
+        email: 'test@gmail.com',
+        phone: dto.phone,
+        role: UserRole.PROVIDER,
+      };
+      userRepository.getOne.mockResolvedValue(null);
+      authFactoryService.createProvider.mockResolvedValue(newUser);
+      userRepository.create.mockResolvedValue({
+        ...newUser,
+        _id: 'provider-id',
+      });
+      tokenService.issueTokens.mockResolvedValue({
+        accessToken: 'a',
+        refreshToken: 'r',
+      });
+
+      await authService.googleLogin(providerDto as any);
+
+      expect(authFactoryService.createProvider).toHaveBeenCalled();
+      expect(authFactoryService.createCustomer).not.toHaveBeenCalled();
+    });
+
+    it('should reject an invalid role', async () => {
+      await expect(
+        authService.googleLogin({ ...dto, role: UserRole.ADMIN } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mocks.verifyIdToken).not.toHaveBeenCalled();
+    });
+
+    it('should reject when GOOGLE_CLIENT_ID is not configured', async () => {
+      const originalClientId = process.env.GOOGLE_CLIENT_ID;
+      delete process.env.GOOGLE_CLIENT_ID;
+
+      await expect(authService.googleLogin(dto as any)).rejects.toThrow(
+        'GOOGLE_CLIENT_ID is not configured',
+      );
+
+      process.env.GOOGLE_CLIENT_ID = originalClientId;
+    });
+
+    it('should reject an invalid Google ID token', async () => {
+      mocks.verifyIdToken.mockRejectedValue(new Error('Invalid token'));
+
+      await expect(authService.googleLogin(dto as any)).rejects.toThrow(
+        'Invalid Google ID token',
+      );
+    });
+
+    it('should reject a Google account without a verified email', async () => {
+      mocks.verifyIdToken.mockResolvedValue({
+        getPayload: () => ({ ...googlePayload, email_verified: false }),
+      });
+
+      await expect(authService.googleLogin(dto as any)).rejects.toThrow(
+        'Google account must have a verified email',
+      );
+    });
+
+    it('should issue tokens for an existing active Google user', async () => {
+      const existingUser = {
+        _id: 'existing-user-id',
+        googleId: googlePayload.sub,
+        status: AccountStatus.ACTIVE,
+        role: UserRole.CUSTOMER,
+        email: googlePayload.email,
+      };
+      userRepository.getOne.mockResolvedValue(existingUser);
+      tokenService.issueTokens.mockResolvedValue({
+        accessToken: 'a',
+        refreshToken: 'r',
+      });
+
+      const result = await authService.googleLogin(dto as any);
+
+      expect(userRepository.getOne).toHaveBeenCalledWith({
+        googleId: googlePayload.sub,
+      });
+      expect(tokenService.issueTokens).toHaveBeenCalledWith(existingUser);
+      expect(userRepository.create).not.toHaveBeenCalled();
+      expect(result).toEqual({ accessToken: 'a', refreshToken: 'r' });
+    });
+
+    it('should reject an existing Google user whose account is not active', async () => {
+      userRepository.getOne.mockResolvedValue({
+        googleId: googlePayload.sub,
+        status: AccountStatus.PENDING,
+      });
+
+      await expect(authService.googleLogin(dto as any)).rejects.toThrow(
+        'Account is not active',
+      );
+      expect(tokenService.issueTokens).not.toHaveBeenCalled();
+    });
+
+    it('should reject when an account with the Google email already exists', async () => {
+      userRepository.getOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ email: googlePayload.email });
+
+      await expect(authService.googleLogin(dto as any)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(userRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('should reject when the phone number is already registered', async () => {
+      userRepository.getOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ phone: dto.phone });
+
+      await expect(authService.googleLogin(dto as any)).rejects.toThrow(
+        'Phone number is already registered',
+      );
+      expect(userRepository.create).not.toHaveBeenCalled();
     });
   });
 });

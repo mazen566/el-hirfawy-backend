@@ -131,26 +131,29 @@ export class ReviewService {
     this.assertObjectId(customerId, 'Customer ID');
     this.assertObjectId(dto.bookingId, 'Booking ID');
 
-    // Read-only validation outside the transaction.
-    const booking = await this.bookingRepository.findById(dto.bookingId);
-
-    if (!booking) {
-      throw new NotFoundException('Booking not found');
-    }
-
-    if (booking.customerId.toString() !== customerId) {
-      throw new ForbiddenException('You can only review your own bookings.');
-    }
-
-    if (booking.status !== BookingStatus.COMPLETED) {
-      throw new ConflictException(
-        `Only completed bookings can be reviewed. Current status: ${booking.status}`,
-      );
-    }
-
     try {
       const review = await this.runInTransaction(async (session) => {
-        // customer and provider come from the booking, never from the body.
+        const booking = await this.bookingRepository.findById(
+          dto.bookingId,
+          session,
+        );
+
+        if (!booking) {
+          throw new NotFoundException('Booking not found');
+        }
+
+        if (booking.customerId.toString() !== customerId) {
+          throw new ForbiddenException(
+            'You can only review your own bookings.',
+          );
+        }
+
+        if (booking.status !== BookingStatus.COMPLETED) {
+          throw new ConflictException(
+            `Only completed bookings can be reviewed. Current status: ${booking.status}`,
+          );
+        }
+
         const created = await this.reviewRepository.createInSession(
           {
             booking: booking._id,
@@ -172,6 +175,7 @@ export class ReviewService {
       if (this.isDuplicateBookingError(error)) {
         throw new ConflictException('This booking has already been reviewed.');
       }
+
       throw error;
     }
   }

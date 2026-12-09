@@ -85,6 +85,7 @@ export class ProviderService {
         location: 1,
         service: 1,
         experience: 1,
+        bio: 1,
         ratingAvg: 1,
         ratingCount: 1,
         availabilityStatus: 1,

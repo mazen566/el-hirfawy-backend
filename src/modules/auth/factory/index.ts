@@ -118,11 +118,12 @@ export class AuthFactoryService {
     provider.ratingCount = 0;
     provider.totalCompletedServices = 0;
 
-    provider.workingHours = null;
+    // provider.workingHours = null;
     // provider.serviceAreas = [];
 
     // Profile fields - completed later
     provider.experience = null;
+    provider.bio = null;
 
     // Identity images - uploaded later
     provider.idCardImageKey = null;

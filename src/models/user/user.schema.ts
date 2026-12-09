@@ -132,17 +132,19 @@ export class User {
   profileImageKey: string | null;
 
   @Prop({
-    type: {
-      governorate: { type: String, required: true },
-      district: { type: String, required: true },
-      street: { type: String, required: true },
-    },
-    default: null,
-  })
+  type: {
+    district: { type: String, required: true },
+    street: { type: String, default: null },
+    apartment: { type: String, default: null },
+    floor: { type: String, default: null },
+  },
+  default: null,
+})
   address: {
-    governorate: string;
     district: string;
-    street: string;
+    street?: string | null;
+    apartment?: string | null;
+    floor?: string | null;
   } | null;
 
   // OTP

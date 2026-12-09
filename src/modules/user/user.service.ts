@@ -31,13 +31,22 @@ export class UserService {
 
     if (!user) throw new NotFoundException('User not found');
 
-    if (
-      !body.address?.governorate ||
+    if (user.role === UserRole.CUSTOMER && (
       !body.address?.district ||
-      !body.address?.street
+      !body.address?.street ||
+      !body.address?.apartment ||
+      !body.address?.floor
+    )) {
+      throw new BadRequestException(
+        'District, street, apartment and floor are required',
+      );
+    }
+
+    if (user.role === UserRole.PROVIDER && 
+      !body.address?.district
     ) {
       throw new BadRequestException(
-        'Governorate, district and street are required',
+        'District is required for providers',
       );
     }
 
@@ -45,11 +54,12 @@ export class UserService {
       if (
         !body.service ||
         !body.experience ||
-        !body.workingHours?.from ||
-        !body.workingHours?.to
+        !body.bio
+        // !body.workingHours?.from ||
+        // !body.workingHours?.to
       ) {
         throw new BadRequestException(
-          'Service, experience and working hours are required for providers',
+          'Service, experience and bio are required for providers',
         );
       }
 
@@ -62,7 +72,8 @@ export class UserService {
       provider.address = body.address;
       provider.service = body.service;
       provider.experience = body.experience;
-      provider.workingHours = body.workingHours;
+      provider.bio = body.bio;
+      // provider.workingHours = body.workingHours;
 
       await provider.save();
     } else {
