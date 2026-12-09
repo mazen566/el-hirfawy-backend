@@ -30,16 +30,6 @@ class AddressDto {
   floor?: string;
 }
 
-// export class WorkingHoursDto {
-//   @IsString()
-//   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
-//   from: string;
-
-//   @IsString()
-//   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
-//   to: string;
-// }
-
 export class CompleteProfileDto {
   @IsOptional()
   @IsString()
@@ -55,11 +45,6 @@ export class CompleteProfileDto {
   @IsString()
   @IsNotEmpty()
   bio?: string;
-
-  // @ValidateNested()
-  // @Type(() => WorkingHoursDto)
-  // @IsOptional()
-  // workingHours?: WorkingHoursDto;
 
   @ValidateNested()
   @Type(() => AddressDto)

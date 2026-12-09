@@ -13,38 +13,9 @@ import { RegisterDto } from '../dto/register.dto.js';
 
 @Injectable()
 export class AuthFactoryService {
-  private validateAge(dateOfBirth: string): void {
-    const birthDate = new Date(dateOfBirth);
-
-    if (
-      Number.isNaN(birthDate.getTime()) ||
-      birthDate.toISOString().slice(0, 10) !== dateOfBirth
-    ) {
-      throw new BadRequestException('Invalid date of birth');
-    }
-
-    const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-
-    if (
-      today.getMonth() < birthDate.getMonth() ||
-      (today.getMonth() === birthDate.getMonth() &&
-        today.getDate() < birthDate.getDate())
-    ) {
-      age--;
-    }
-
-    if (age < 21) {
-      throw new BadRequestException(
-        'You must be at least 21 years old to register',
-      );
-    }
-  }
-
   // Create Customer Account
 
   async createCustomer(registerDto: RegisterDto): Promise<Customer> {
-    this.validateAge(registerDto.dateOfBirth);
     const customer = new Customer();
 
     customer.firstName = registerDto.firstName.trim();
@@ -56,8 +27,6 @@ export class AuthFactoryService {
     customer.failedLoginAttempts = 0;
     customer.lockUntil = null;
     customer.lastFailedLoginAt = null;
-
-    customer.dateOfBirth = new Date(registerDto.dateOfBirth);
 
     customer.role = UserRole.CUSTOMER;
     customer.authProvider = AuthProvider.LOCAL;
@@ -80,7 +49,6 @@ export class AuthFactoryService {
   // Create Provider Account
 
   async createProvider(registerDto: RegisterDto): Promise<Provider> {
-    this.validateAge(registerDto.dateOfBirth);
     const provider = new Provider();
 
     provider.firstName = registerDto.firstName.trim();
@@ -92,8 +60,6 @@ export class AuthFactoryService {
     provider.failedLoginAttempts = 0;
     provider.lockUntil = null;
     provider.lastFailedLoginAt = null;
-
-    provider.dateOfBirth = new Date(registerDto.dateOfBirth);
 
     provider.role = UserRole.PROVIDER;
     provider.authProvider = AuthProvider.LOCAL;
@@ -117,9 +83,6 @@ export class AuthFactoryService {
     provider.ratingAvg = 0;
     provider.ratingCount = 0;
     provider.totalCompletedServices = 0;
-
-    // provider.workingHours = null;
-    // provider.serviceAreas = [];
 
     // Profile fields - completed later
     provider.experience = null;

@@ -87,28 +87,6 @@ export class Provider extends User {
     default: ProviderAvailability.OFFLINE,
   })
   availabilityStatus: ProviderAvailability;
-
-  // Working Hours
-
-  // @Prop({
-  //   type: {
-  //     from: { type: String, required: true },
-  //     to: { type: String, required: true },
-  //   },
-  //   default: null,
-  // })
-  // workingHours: {
-  //   from: string;
-  //   to: string;
-  // } | null;
-
-  // Service Areas
-
-  // @Prop({
-  //   type: [String],
-  //   default: [],
-  // })
-  // serviceAreas: string[];
 }
 
 export const ProviderSchema = SchemaFactory.createForClass(Provider);

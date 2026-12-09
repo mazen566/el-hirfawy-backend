@@ -28,10 +28,6 @@ export class RegisterDto {
   @IsNotEmpty()
   phone: string;
 
-  @IsDateString()
-  @IsNotEmpty()
-  dateOfBirth: string;
-
   @IsString()
   @IsNotEmpty()
   @MinLength(8)

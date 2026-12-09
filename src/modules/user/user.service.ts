@@ -55,8 +55,6 @@ export class UserService {
         !body.service ||
         !body.experience ||
         !body.bio
-        // !body.workingHours?.from ||
-        // !body.workingHours?.to
       ) {
         throw new BadRequestException(
           'Service, experience and bio are required for providers',
@@ -73,7 +71,6 @@ export class UserService {
       provider.service = body.service;
       provider.experience = body.experience;
       provider.bio = body.bio;
-      // provider.workingHours = body.workingHours;
 
       await provider.save();
     } else {

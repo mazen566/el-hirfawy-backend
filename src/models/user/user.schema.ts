@@ -50,12 +50,6 @@ export class User {
   })
   phone: string;
 
-  @Prop({
-    type: Date,
-    required: true,
-  })
-  dateOfBirth: Date;
-
   // Authentication
 
   @Prop({

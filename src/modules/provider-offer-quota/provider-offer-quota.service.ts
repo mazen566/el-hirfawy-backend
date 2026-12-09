@@ -15,10 +15,6 @@ export class ProviderOfferQuotaService {
     return `This action returns a #${id} providerOfferQuota`;
   }
 
-  // update(id: number, updateProviderOfferQuotaDto: UpdateProviderOfferQuotaDto) {
-  //   return `This action updates a #${id} providerOfferQuota`;
-  // }
-
   remove(id: number) {
     return `This action removes a #${id} providerOfferQuota`;
   }

@@ -15,7 +15,6 @@ export class User {
   email: string;
   phone: string;
   password: string;
-  dateOfBirth: Date;
 
   failedLoginAttempts: number;
   lockUntil: Date | null;
@@ -62,13 +61,6 @@ export class Provider extends User {
   ratingAvg: number;
   ratingCount: number;
   totalCompletedServices: number;
-
-  // workingHours: {
-  //   from: string;
-  //   to: string;
-  // } | null;
-
-  // serviceAreas: any[];
 }
 
 export class Admin extends User {}

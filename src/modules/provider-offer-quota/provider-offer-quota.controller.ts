@@ -21,11 +21,6 @@ export class ProviderOfferQuotaController {
     return this.providerOfferQuotaService.findOne(+id);
   }
 
-  // @Patch(':id')
-  // update(@Param('id') id: string, @Body() updateProviderOfferQuotaDto: UpdateProviderOfferQuotaDto) {
-  //   return this.providerOfferQuotaService.update(+id, updateProviderOfferQuotaDto);
-  // }
-
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.providerOfferQuotaService.remove(+id);
