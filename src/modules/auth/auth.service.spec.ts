@@ -995,11 +995,17 @@ describe('AuthService', () => {
       const originalClientId = process.env.GOOGLE_CLIENT_ID;
       delete process.env.GOOGLE_CLIENT_ID;
 
-      await expect(authService.googleLogin(dto as any)).rejects.toThrow(
-        'GOOGLE_CLIENT_ID is not configured',
-      );
-
-      process.env.GOOGLE_CLIENT_ID = originalClientId;
+      try {
+        await expect(authService.googleLogin(dto as any)).rejects.toThrow(
+          'GOOGLE_CLIENT_ID is not configured',
+        );
+      } finally {
+        if (originalClientId === undefined) {
+          delete process.env.GOOGLE_CLIENT_ID;
+        } else {
+          process.env.GOOGLE_CLIENT_ID = originalClientId;
+        }
+      }
     });
 
     it('should reject an invalid Google ID token', async () => {

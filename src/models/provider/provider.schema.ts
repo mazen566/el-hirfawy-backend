@@ -33,8 +33,8 @@ export class Provider extends User {
   @Prop({ type: String, default: null })
   selfieImageKey: string | null;
 
-  @Prop({ type: Number, default: null, min: 0, max: 100 })
-  aiResult: number | null;
+  @Prop({ type: String, default: null, trim: true })
+  aiResult: string | null;
 
   @Prop({
     type: Date,
@@ -78,6 +78,13 @@ export class Provider extends User {
     min: 0,
   })
   totalCompletedServices: number;
+
+  @Prop({
+    type: Number,
+    default: 0,
+    min: 0,
+  })
+  totalCompletedBookingAmountPiastres: number;
 
   // Availability
 

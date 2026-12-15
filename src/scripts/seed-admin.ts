@@ -3,13 +3,13 @@ import { getModelToken } from '@nestjs/mongoose';
 import * as bcrypt from 'bcrypt';
 import 'dotenv/config';
 import { Model } from 'mongoose';
-import { AppModule } from '../app.module.js';
 import { AccountStatus, AuthProvider, UserRole } from '../common/index.js';
 import { Admin } from '../models/index.js';
 import { User } from '../models/user/user.schema.js';
+import { SeedAdminModule } from './seed-admin.module.js';
 
 async function bootstrap() {
-  const app = await NestFactory.createApplicationContext(AppModule);
+  const app = await NestFactory.createApplicationContext(SeedAdminModule);
 
   try {
     const userModel = app.get<Model<User>>(getModelToken(User.name));

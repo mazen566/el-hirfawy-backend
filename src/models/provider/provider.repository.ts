@@ -14,12 +14,21 @@ export class ProviderRepository extends AbstractRepository<Provider> {
 
   async incrementCompletedServices(
     providerId: Types.ObjectId,
+    amountPiastres: number,
     session: ClientSession,
   ) {
     return this.providerModel.findByIdAndUpdate(
       providerId,
-      { $inc: { totalCompletedServices: 1 } },
-      { session, new: true },
+      {
+        $inc: {
+          totalCompletedServices: 1,
+          totalCompletedBookingAmountPiastres: amountPiastres,
+        },
+      },
+      {
+        session,
+        new: true,
+      },
     );
   }
 }

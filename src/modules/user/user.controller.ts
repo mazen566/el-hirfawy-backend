@@ -22,8 +22,9 @@ import {
   User,
 } from '../../common/index.js';
 import { CompleteProfileDto } from './dto/complete-profile.dto.js';
-import { UpdateLocationDto } from './dto/update-location.dto.js';
 import { UserService } from './user.service.js';
+import { UpdateAddressLocationDto } from './dto/update-address-location.dto.ts.js';
+import { EditProfileDto } from './dto/edit-profile.dto.js';
 
 @Controller('user')
 export class UserController {
@@ -35,10 +36,19 @@ export class UserController {
     return this.userService.completeProfile(user._id, body);
   }
 
-  @Patch('location')
+  @Patch('address-location')
   @Auth()
-  async updateLocation(@User() user: any, @Body() body: UpdateLocationDto) {
-    return this.userService.updateLocation(user._id, body);
+  async updateAddressLocation(
+    @User() user: any,
+    @Body() body: UpdateAddressLocationDto,
+  ) {
+    return this.userService.updateAddressLocation(user._id, body);
+  }
+
+  @Patch('edit-profile')
+  @Auth()
+  async editProfile(@User() user: any, @Body() body: EditProfileDto) {
+    return this.userService.editProfile(user._id, body);
   }
 
   @Get('profile-image')

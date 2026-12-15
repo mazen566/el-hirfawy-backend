@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -13,7 +14,8 @@ import {
 import { ProviderRepository, UserRepository } from '../../models/index.js';
 import { AiVerificationService } from '../ai/ai.service.js';
 import { CompleteProfileDto } from './dto/complete-profile.dto.js';
-import { UpdateLocationDto } from './dto/update-location.dto.js';
+import { EditProfileDto } from './dto/edit-profile.dto.js';
+import { UpdateAddressLocationDto } from './dto/update-address-location.dto.ts.js';
 
 @Injectable()
 export class UserService {
@@ -25,81 +27,249 @@ export class UserService {
   ) {}
 
   async completeProfile(userId: string, body: CompleteProfileDto) {
-    const user = await this.userRepository.getOne({
+    const provider = await this.providerRepository.getOne({
       _id: userId,
     });
 
-    if (!user) throw new NotFoundException('User not found');
-
-    if (user.role === UserRole.CUSTOMER && (
-      !body.address?.district ||
-      !body.address?.street ||
-      !body.address?.apartment ||
-      !body.address?.floor
-    )) {
-      throw new BadRequestException(
-        'District, street, apartment and floor are required',
-      );
+    if (!provider) {
+      throw new NotFoundException('Provider profile not found');
     }
 
-    if (user.role === UserRole.PROVIDER && 
-      !body.address?.district
-    ) {
-      throw new BadRequestException(
-        'District is required for providers',
-      );
+    provider.service = body.service;
+    provider.experience = body.experience;
+    provider.bio = body.bio;
+
+    // Update address without losing existing fields
+    provider.address = {
+      district: body.address.district,
+      street: body.address.street ?? provider.address?.street ?? null,
+      apartment: body.address.apartment ?? provider.address?.apartment ?? null,
+      floor: body.address.floor ?? provider.address?.floor ?? null,
+    };
+
+    // Update location only if provided
+    if (body.location) {
+      provider.location = {
+        type: 'Point',
+        coordinates: [body.location.longitude, body.location.latitude],
+      };
     }
 
-    if (user.role === UserRole.PROVIDER) {
-      if (
-        !body.service ||
-        !body.experience ||
-        !body.bio
-      ) {
-        throw new BadRequestException(
-          'Service, experience and bio are required for providers',
-        );
-      }
-
-      const provider = await this.providerRepository.getOne({
-        _id: userId,
-      });
-
-      if (!provider) throw new NotFoundException('Provider profile not found');
-
-      provider.address = body.address;
-      provider.service = body.service;
-      provider.experience = body.experience;
-      provider.bio = body.bio;
-
-      await provider.save();
-    } else {
-      user.address = body.address;
-      await user.save();
-    }
+    await provider.save();
 
     return {
       message: 'Profile completed successfully',
+      data: {
+        service: provider.service,
+        experience: provider.experience,
+        bio: provider.bio,
+        address: provider.address,
+        location: provider.location,
+      },
     };
   }
 
-  async updateLocation(userId: string, body: UpdateLocationDto) {
+  async updateAddressLocation(userId: string, body: UpdateAddressLocationDto) {
     const user = await this.userRepository.getOne({
       _id: userId,
     });
 
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
 
-    user.location = {
-      type: 'Point',
-      coordinates: [body.longitude, body.latitude],
-    };
+    // At least one field must be provided
+    if (!body.address && !body.location) {
+      throw new BadRequestException('Address or location must be provided');
+    }
+
+    // Customer must provide the full address and location
+    if (user.role === UserRole.CUSTOMER) {
+      if (
+        !body.address?.district ||
+        !body.address?.street ||
+        !body.address?.apartment ||
+        !body.address?.floor
+      ) {
+        throw new BadRequestException(
+          'District, street, apartment and floor are required for customers',
+        );
+      }
+
+      if (!body.location) {
+        throw new BadRequestException('Location is required for customers');
+      }
+
+      user.address = {
+        district: body.address.district,
+        street: body.address.street,
+        apartment: body.address.apartment,
+        floor: body.address.floor,
+      };
+
+      user.location = {
+        type: 'Point',
+        coordinates: [body.location.longitude, body.location.latitude],
+      };
+    }
+
+    // Provider can update address and location optionally
+    else if (user.role === UserRole.PROVIDER) {
+      if (body.address) {
+        const currentAddress = user.address;
+
+        // District is required when creating a new address
+        if (!currentAddress?.district && !body.address.district) {
+          throw new BadRequestException('District is required for providers');
+        }
+
+        user.address = {
+          district: body.address.district ?? currentAddress?.district!,
+          street: body.address.street ?? currentAddress?.street ?? null,
+          apartment:
+            body.address.apartment ?? currentAddress?.apartment ?? null,
+          floor: body.address.floor ?? currentAddress?.floor ?? null,
+        };
+      }
+
+      if (body.location) {
+        user.location = {
+          type: 'Point',
+          coordinates: [body.location.longitude, body.location.latitude],
+        };
+      }
+    } else {
+      throw new BadRequestException('Unsupported user role');
+    }
 
     await user.save();
 
     return {
-      message: 'Location updated successfully',
-      location: user.location,
+      message: 'Address and location updated successfully',
+      data: {
+        address: user.address,
+        location: user.location,
+      },
+    };
+  }
+
+  async editProfile(userId: string, body: EditProfileDto) {
+    const user = await this.userRepository.getOne({
+      _id: userId,
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Make sure at least one field was provided
+    if (Object.keys(body).length === 0) {
+      throw new BadRequestException('At least one field must be provided');
+    }
+
+    // Provider-only fields
+    const hasProviderFields =
+      body.bio !== undefined ||
+      body.experience !== undefined ||
+      body.address !== undefined;
+
+    if (user.role !== UserRole.PROVIDER && hasProviderFields) {
+      throw new BadRequestException(
+        'Only providers can update bio, experience and base city',
+      );
+    }
+
+    // Check phone uniqueness if phone is being changed
+    if (body.phone !== undefined && body.phone !== user.phone) {
+      const existingUser = await this.userRepository.getOne({
+        phone: body.phone,
+        _id: { $ne: userId },
+      });
+
+      if (existingUser) {
+        throw new ConflictException('Phone number is already in use');
+      }
+    }
+
+    // Provider update
+    if (user.role === UserRole.PROVIDER) {
+      const provider = await this.providerRepository.getOne({
+        _id: userId,
+      });
+
+      if (!provider) {
+        throw new NotFoundException('Provider profile not found');
+      }
+
+      // Common fields
+      if (body.firstName !== undefined) {
+        provider.firstName = body.firstName;
+      }
+
+      if (body.lastName !== undefined) {
+        provider.lastName = body.lastName;
+      }
+
+      if (body.phone !== undefined) {
+        provider.phone = body.phone;
+      }
+
+      // Provider-only fields
+      if (body.bio !== undefined) {
+        provider.bio = body.bio;
+      }
+
+      if (body.experience !== undefined) {
+        provider.experience = body.experience;
+      }
+
+      // Update district without losing the rest of the address
+      if (body.address?.district !== undefined) {
+        provider.address = {
+          district: body.address.district,
+          street: provider.address?.street ?? null,
+          apartment: provider.address?.apartment ?? null,
+          floor: provider.address?.floor ?? null,
+        };
+      }
+
+      await provider.save();
+
+      return {
+        message: 'Profile updated successfully',
+        data: {
+          firstName: provider.firstName,
+          lastName: provider.lastName,
+          phone: provider.phone,
+          bio: provider.bio,
+          experience: provider.experience,
+          address: provider.address,
+        },
+      };
+    }
+
+    // Customer and other user roles: common fields only
+    if (body.firstName !== undefined) {
+      user.firstName = body.firstName;
+    }
+
+    if (body.lastName !== undefined) {
+      user.lastName = body.lastName;
+    }
+
+    if (body.phone !== undefined) {
+      user.phone = body.phone;
+    }
+
+    await user.save();
+
+    return {
+      message: 'Profile updated successfully',
+      data: {
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phone: user.phone,
+      },
     };
   }
 
@@ -173,15 +343,13 @@ export class UserService {
 
     if (
       !aiResponse.success ||
-      typeof aiResponse.similarity_score !== 'number' ||
-      !Number.isFinite(aiResponse.similarity_score) ||
-      aiResponse.similarity_score < 0 ||
-      aiResponse.similarity_score > 1
+      typeof aiResponse.decision !== 'string' ||
+      !aiResponse.decision.trim()
     ) {
       throw new BadRequestException('AI identity verification failed');
     }
 
-    const aiResult = Number((aiResponse.similarity_score * 100).toFixed(2));
+    const aiResult = aiResponse.decision.trim();
 
     const [idCard, selfie] = await Promise.all([
       this.cloudinaryService.uploadImage(
@@ -206,7 +374,7 @@ export class UserService {
         idCardImage: idCard,
         selfieImage: selfie,
         aiResult,
-        aiDecision: aiResponse.decision,
+        // aiDecision: aiResponse.decision,
         aiMessage: aiResponse.message,
       },
     };

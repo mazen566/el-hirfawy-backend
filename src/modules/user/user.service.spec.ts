@@ -1,15 +1,20 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { v2 as cloudinary } from 'cloudinary';
 import { Types } from 'mongoose';
-import { UserService } from './user.service.js';
 import { CloudinaryService, UserRole } from '../../common/index.js';
 import { ProviderRepository, UserRepository } from '../../models/index.js';
 import { AiVerificationService } from '../ai/ai.service.js';
+import { UserService } from './user.service.js';
 
 const mocks = vi.hoisted(() => ({
   validateImage: vi.fn(),
 }));
+
 vi.mock('../../common/index.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../common/index.js')>();
 
@@ -21,69 +26,67 @@ vi.mock('../../common/index.js', async (importOriginal) => {
 
 describe('UserService', () => {
   let userService: UserService;
+
   let userRepository: {
     getOne: ReturnType<typeof vi.fn>;
     getAllUsers: ReturnType<typeof vi.fn>;
   };
+
   let providerRepository: {
     getOne: ReturnType<typeof vi.fn>;
   };
+
   let cloudinaryService: {
     uploadImage: ReturnType<typeof vi.fn>;
     deleteImage: ReturnType<typeof vi.fn>;
   };
+
   let aiVerificationService: {
     verifyIdentity: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
+
     userRepository = {
       getOne: vi.fn(),
       getAllUsers: vi.fn(),
     };
+
     providerRepository = {
       getOne: vi.fn(),
     };
+
     cloudinaryService = {
       uploadImage: vi.fn(),
       deleteImage: vi.fn(),
     };
+
     aiVerificationService = {
       verifyIdentity: vi.fn(),
     };
+
     mocks.validateImage.mockResolvedValue(undefined);
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UserService,
-        {
-          provide: UserRepository,
-          useValue: userRepository,
-        },
-        {
-          provide: ProviderRepository,
-          useValue: providerRepository,
-        },
-        {
-          provide: CloudinaryService,
-          useValue: cloudinaryService,
-        },
-        {
-          provide: AiVerificationService,
-          useValue: aiVerificationService,
-        },
+        { provide: UserRepository, useValue: userRepository },
+        { provide: ProviderRepository, useValue: providerRepository },
+        { provide: CloudinaryService, useValue: cloudinaryService },
+        { provide: AiVerificationService, useValue: aiVerificationService },
       ],
     }).compile();
 
     userService = module.get<UserService>(UserService);
   });
 
-  // ======================================================
-  // 1. COMPLETE PROFILE TESTS
-  // ======================================================
+  // ============================================
+  // COMPLETE PROFILE
+  // ============================================
 
   describe('completeProfile', () => {
-    const userId = 'user-id';
+    const userId = 'provider-id';
 
     const address = {
       district: 'Oseem',
@@ -92,118 +95,661 @@ describe('UserService', () => {
       floor: '2',
     };
 
-    // Customer profile completion
-    it('should complete customer profile successfully', async () => {
-      const user = {
-        role: UserRole.CUSTOMER,
-        address: null as any,
+    const providerBody = {
+      address,
+      service: 'Painting',
+      experience: 5,
+      bio: 'Experienced painter',
+    };
+
+    it('should complete provider profile successfully', async () => {
+      const provider = {
+        address: null,
+        service: null,
+        experience: null,
+        bio: null,
+        location: null,
         save: vi.fn().mockResolvedValue(undefined),
       };
 
-      userRepository.getOne.mockResolvedValue(user);
+      providerRepository.getOne.mockResolvedValue(provider);
 
-      const result = await userService.completeProfile(userId, {
-        address,
-      } as any);
+      const result = await userService.completeProfile(
+        userId,
+        providerBody as any,
+      );
 
-      expect(userRepository.getOne).toHaveBeenCalledWith({
+      expect(providerRepository.getOne).toHaveBeenCalledWith({
         _id: userId,
       });
 
-      expect(user.address).toEqual(address);
-      expect(user.save).toHaveBeenCalled();
+      expect(provider.service).toBe(providerBody.service);
+      expect(provider.experience).toBe(providerBody.experience);
+      expect(provider.bio).toBe(providerBody.bio);
+      expect(provider.address).toEqual(address);
+
+      expect(provider.save).toHaveBeenCalled();
 
       expect(result).toEqual({
         message: 'Profile completed successfully',
+        data: {
+          service: providerBody.service,
+          experience: providerBody.experience,
+          bio: providerBody.bio,
+          address,
+          location: null,
+        },
       });
     });
 
-    // Provider profile completion
-    it('should complete provider profile successfully', async () => {
-      const user = {
-        role: UserRole.PROVIDER,
+    it('should preserve existing address fields when updating district', async () => {
+      const provider = {
+        address: {
+          district: 'Old District',
+          street: 'Main Street',
+          apartment: '12',
+          floor: '2',
+        },
+        service: null,
+        experience: null,
+        bio: null,
+        location: null,
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      providerRepository.getOne.mockResolvedValue(provider);
+
+      const body = {
+        service: 'Painting',
+        experience: 3,
+        bio: 'Professional painter',
+        address: {
+          district: 'Sheikh Zayed',
+        },
+      };
+
+      await userService.completeProfile(userId, body as any);
+
+      expect(provider.address).toEqual({
+        district: 'Sheikh Zayed',
+        street: 'Main Street',
+        apartment: '12',
+        floor: '2',
+      });
+
+      expect(provider.save).toHaveBeenCalled();
+    });
+
+    it('should update location when provided', async () => {
+      const provider = {
+        address: null,
+        service: null,
+        experience: null,
+        bio: null,
+        location: null,
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      providerRepository.getOne.mockResolvedValue(provider);
+
+      const body = {
+        ...providerBody,
+        location: {
+          latitude: 30.123,
+          longitude: 31.123,
+        },
+      };
+
+      await userService.completeProfile(userId, body as any);
+
+      expect(provider.location).toEqual({
+        type: 'Point',
+        coordinates: [31.123, 30.123],
+      });
+
+      expect(provider.save).toHaveBeenCalled();
+    });
+
+    it('should keep existing location when location is not provided', async () => {
+      const existingLocation = {
+        type: 'Point',
+        coordinates: [31.123, 30.123],
       };
 
       const provider = {
         address: null,
         service: null,
         experience: null,
-        workingHours: null,
+        bio: null,
+        location: existingLocation,
         save: vi.fn().mockResolvedValue(undefined),
       };
 
+      providerRepository.getOne.mockResolvedValue(provider);
+
+      await userService.completeProfile(userId, providerBody as any);
+
+      expect(provider.location).toEqual(existingLocation);
+    });
+
+    it('should throw NotFoundException when provider does not exist', async () => {
+      providerRepository.getOne.mockResolvedValue(null);
+
+      await expect(
+        userService.completeProfile(userId, providerBody as any),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(providerRepository.getOne).toHaveBeenCalledWith({
+        _id: userId,
+      });
+    });
+  });
+
+  // ============================================
+  // UPDATE ADDRESS AND LOCATION
+  // ============================================
+
+  describe('updateAddressLocation', () => {
+    const userId = 'user-id';
+
+    const fullAddress = {
+      district: 'Oseem',
+      street: 'Main Street',
+      apartment: '12',
+      floor: '2',
+    };
+
+    const location = {
+      latitude: 30.123,
+      longitude: 31.123,
+    };
+
+    it('should update customer address and location successfully', async () => {
+      const user = {
+        role: UserRole.CUSTOMER,
+        address: null,
+        location: null,
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
       const body = {
-        address,
-        service: 'Painting',
-        experience: '5 years',
-        workingHours: {
-          from: '09:00',
-          to: '17:00',
+        address: fullAddress,
+        location,
+      };
+
+      const result = await userService.updateAddressLocation(
+        userId,
+        body as any,
+      );
+
+      expect(user.address).toEqual(fullAddress);
+
+      expect(user.location).toEqual({
+        type: 'Point',
+        coordinates: [location.longitude, location.latitude],
+      });
+
+      expect(user.save).toHaveBeenCalled();
+
+      expect(result).toEqual({
+        message: 'Address and location updated successfully',
+        data: {
+          address: fullAddress,
+          location: {
+            type: 'Point',
+            coordinates: [location.longitude, location.latitude],
+          },
         },
+      });
+    });
+
+    it('should throw BadRequestException when customer address is incomplete', async () => {
+      const user = {
+        role: UserRole.CUSTOMER,
+        save: vi.fn(),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
+      const body = {
+        address: {
+          district: 'Oseem',
+          street: 'Main Street',
+          apartment: '12',
+        },
+        location,
+      };
+
+      await expect(
+        userService.updateAddressLocation(userId, body as any),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(user.save).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when customer location is missing', async () => {
+      const user = {
+        role: UserRole.CUSTOMER,
+        save: vi.fn(),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
+      await expect(
+        userService.updateAddressLocation(userId, {
+          address: fullAddress,
+        } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(user.save).not.toHaveBeenCalled();
+    });
+
+    it('should update provider address successfully', async () => {
+      const user = {
+        role: UserRole.PROVIDER,
+        address: null,
+        location: null,
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
+      const body = {
+        address: {
+          district: 'Oseem',
+        },
+      };
+
+      const result = await userService.updateAddressLocation(
+        userId,
+        body as any,
+      );
+
+      expect(user.address).toEqual({
+        district: 'Oseem',
+        street: null,
+        apartment: null,
+        floor: null,
+      });
+
+      expect(user.save).toHaveBeenCalled();
+
+      expect(result.data.address).toEqual(user.address);
+    });
+
+    it('should preserve existing provider address fields', async () => {
+      const user = {
+        role: UserRole.PROVIDER,
+        address: {
+          district: 'Old District',
+          street: 'Main Street',
+          apartment: '12',
+          floor: '2',
+        },
+        location: null,
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
+      await userService.updateAddressLocation(userId, {
+        address: {
+          district: 'Sheikh Zayed',
+        },
+      } as any);
+
+      expect(user.address).toEqual({
+        district: 'Sheikh Zayed',
+        street: 'Main Street',
+        apartment: '12',
+        floor: '2',
+      });
+    });
+
+    it('should update provider location without changing address', async () => {
+      const existingAddress = {
+        district: 'Oseem',
+        street: 'Main Street',
+        apartment: '12',
+        floor: '2',
+      };
+
+      const user = {
+        role: UserRole.PROVIDER,
+        address: existingAddress,
+        location: null,
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
+      await userService.updateAddressLocation(userId, { location } as any);
+
+      expect(user.address).toEqual(existingAddress);
+
+      expect(user.location).toEqual({
+        type: 'Point',
+        coordinates: [location.longitude, location.latitude],
+      });
+    });
+
+    it('should throw BadRequestException when provider address has no district and no existing district', async () => {
+      const user = {
+        role: UserRole.PROVIDER,
+        address: null,
+        save: vi.fn(),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
+      await expect(
+        userService.updateAddressLocation(userId, {
+          address: {
+            street: 'Main Street',
+          },
+        } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(user.save).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when no address or location is provided', async () => {
+      const user = {
+        role: UserRole.PROVIDER,
+        save: vi.fn(),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
+      await expect(
+        userService.updateAddressLocation(userId, {} as any),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(user.save).not.toHaveBeenCalled();
+    });
+
+    it('should throw NotFoundException when user does not exist', async () => {
+      userRepository.getOne.mockResolvedValue(null);
+
+      await expect(
+        userService.updateAddressLocation(userId, { location } as any),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw BadRequestException for unsupported user role', async () => {
+      const user = {
+        role: UserRole.ADMIN,
+        save: vi.fn(),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
+      await expect(
+        userService.updateAddressLocation(userId, { location } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(user.save).not.toHaveBeenCalled();
+    });
+  });
+
+  // ============================================
+  // EDIT PROFILE
+  // ============================================
+
+  describe('editProfile', () => {
+    const userId = 'user-id';
+
+    it('should update customer common fields successfully', async () => {
+      const user = {
+        role: UserRole.CUSTOMER,
+        firstName: 'Ahmed',
+        lastName: 'Mohamed',
+        phone: '01000000000',
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
+      const body = {
+        firstName: 'Ali',
+        lastName: 'Hassan',
+      };
+
+      const result = await userService.editProfile(userId, body as any);
+
+      expect(user.firstName).toBe('Ali');
+      expect(user.lastName).toBe('Hassan');
+      expect(user.phone).toBe('01000000000');
+
+      expect(user.save).toHaveBeenCalled();
+
+      expect(result).toEqual({
+        message: 'Profile updated successfully',
+        data: {
+          firstName: 'Ali',
+          lastName: 'Hassan',
+          phone: '01000000000',
+        },
+      });
+    });
+
+    it('should update customer phone successfully when phone is not used', async () => {
+      const user = {
+        role: UserRole.CUSTOMER,
+        firstName: 'Ahmed',
+        lastName: 'Mohamed',
+        phone: '01000000000',
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      userRepository.getOne
+        .mockResolvedValueOnce(user)
+        .mockResolvedValueOnce(null);
+
+      await userService.editProfile(userId, { phone: '01111111111' } as any);
+
+      expect(userRepository.getOne).toHaveBeenNthCalledWith(2, {
+        phone: '01111111111',
+        _id: { $ne: userId },
+      });
+
+      expect(user.phone).toBe('01111111111');
+      expect(user.save).toHaveBeenCalled();
+    });
+
+    it('should throw ConflictException when phone is already used', async () => {
+      const user = {
+        role: UserRole.CUSTOMER,
+        phone: '01000000000',
+        save: vi.fn(),
+      };
+
+      userRepository.getOne
+        .mockResolvedValueOnce(user)
+        .mockResolvedValueOnce({ _id: 'another-user' });
+
+      await expect(
+        userService.editProfile(userId, { phone: '01111111111' } as any),
+      ).rejects.toThrow(ConflictException);
+
+      expect(user.save).not.toHaveBeenCalled();
+    });
+
+    it('should not check phone uniqueness when phone is unchanged', async () => {
+      const user = {
+        role: UserRole.CUSTOMER,
+        phone: '01000000000',
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
+      await userService.editProfile(userId, { phone: '01000000000' } as any);
+
+      expect(userRepository.getOne).toHaveBeenCalledTimes(1);
+      expect(user.save).toHaveBeenCalled();
+    });
+
+    it('should update provider common and provider-specific fields', async () => {
+      const user = {
+        role: UserRole.PROVIDER,
+      };
+
+      const provider = {
+        firstName: 'Ahmed',
+        lastName: 'Mohamed',
+        phone: '01000000000',
+        bio: 'Old bio',
+        experience: 2,
+        address: {
+          district: 'Oseem',
+          street: 'Main Street',
+          apartment: '12',
+          floor: '2',
+        },
+        save: vi.fn().mockResolvedValue(undefined),
       };
 
       userRepository.getOne.mockResolvedValue(user);
       providerRepository.getOne.mockResolvedValue(provider);
 
-      const result = await userService.completeProfile(userId, body as any);
+      const body = {
+        firstName: 'Ali',
+        lastName: 'Hassan',
+        bio: 'Professional painter',
+        experience: 5,
+        address: {
+          district: 'Sheikh Zayed',
+        },
+      };
+
+      const result = await userService.editProfile(userId, body as any);
 
       expect(providerRepository.getOne).toHaveBeenCalledWith({
         _id: userId,
       });
 
-      expect(provider.address).toEqual(address);
-      expect(provider.service).toBe(body.service);
-      expect(provider.experience).toBe(body.experience);
-      expect(provider.workingHours).toEqual(body.workingHours);
+      expect(provider.firstName).toBe('Ali');
+      expect(provider.lastName).toBe('Hassan');
+      expect(provider.bio).toBe('Professional painter');
+      expect(provider.experience).toBe(5);
+
+      expect(provider.address).toEqual({
+        district: 'Sheikh Zayed',
+        street: 'Main Street',
+        apartment: '12',
+        floor: '2',
+      });
 
       expect(provider.save).toHaveBeenCalled();
 
       expect(result).toEqual({
-        message: 'Profile completed successfully',
+        message: 'Profile updated successfully',
+        data: {
+          firstName: 'Ali',
+          lastName: 'Hassan',
+          phone: '01000000000',
+          bio: 'Professional painter',
+          experience: 5,
+          address: provider.address,
+        },
       });
     });
 
-    // User does not exist
-    it('should throw NotFoundException when user does not exist', async () => {
-      userRepository.getOne.mockResolvedValue(null);
+    it('should update provider phone when it is not used', async () => {
+      const user = {
+        role: UserRole.PROVIDER,
+        phone: '01000000000',
+      };
 
-      await expect(
-        userService.completeProfile(userId, { address } as any),
-      ).rejects.toThrow(NotFoundException);
+      const provider = {
+        phone: '01000000000',
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      userRepository.getOne
+        .mockResolvedValueOnce(user)
+        .mockResolvedValueOnce(null);
+
+      providerRepository.getOne.mockResolvedValue(provider);
+
+      await userService.editProfile(userId, { phone: '01111111111' } as any);
+
+      expect(provider.phone).toBe('01111111111');
+      expect(provider.save).toHaveBeenCalled();
     });
 
-    // Address is missing
-    it('should throw BadRequestException when address is incomplete', async () => {
-      userRepository.getOne.mockResolvedValue({
-        role: UserRole.CUSTOMER,
-      });
+    it('should update only provider bio without changing other fields', async () => {
+      const provider = {
+        firstName: 'Ahmed',
+        lastName: 'Mohamed',
+        phone: '01000000000',
+        bio: 'Old bio',
+        experience: 3,
+        address: {
+          district: 'Oseem',
+          street: 'Main Street',
+          apartment: '12',
+          floor: '2',
+        },
+        save: vi.fn().mockResolvedValue(undefined),
+      };
 
-      await expect(
-        userService.completeProfile(userId, {
-          address: {
-            district: 'Oseem',
-            street: 'Main Street',
-            apartment: '12',
-            floor: '2',
-          },
-        } as any),
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    // Provider required fields are missing
-    it('should throw BadRequestException when provider fields are missing', async () => {
       userRepository.getOne.mockResolvedValue({
         role: UserRole.PROVIDER,
       });
 
+      providerRepository.getOne.mockResolvedValue(provider);
+
+      await userService.editProfile(userId, { bio: 'New bio' } as any);
+
+      expect(provider.bio).toBe('New bio');
+      expect(provider.experience).toBe(3);
+
+      expect(provider.address.district).toBe('Oseem');
+      expect(provider.firstName).toBe('Ahmed');
+
+      expect(provider.save).toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when customer tries to update provider fields', async () => {
+      const user = {
+        role: UserRole.CUSTOMER,
+        save: vi.fn(),
+      };
+
+      userRepository.getOne.mockResolvedValue(user);
+
       await expect(
-        userService.completeProfile(userId, { address } as any),
+        userService.editProfile(userId, { bio: 'New bio' } as any),
       ).rejects.toThrow(BadRequestException);
+
+      expect(user.save).not.toHaveBeenCalled();
+      expect(providerRepository.getOne).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when request body is empty', async () => {
+      userRepository.getOne.mockResolvedValue({
+        role: UserRole.CUSTOMER,
+      });
+
+      await expect(userService.editProfile(userId, {} as any)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should throw NotFoundException when user does not exist', async () => {
+      userRepository.getOne.mockResolvedValue(null);
+
+      await expect(
+        userService.editProfile(userId, { firstName: 'Ahmed' } as any),
+      ).rejects.toThrow(NotFoundException);
 
       expect(providerRepository.getOne).not.toHaveBeenCalled();
     });
 
-    // Provider profile does not exist
     it('should throw NotFoundException when provider profile does not exist', async () => {
       userRepository.getOne.mockResolvedValue({
         role: UserRole.PROVIDER,
@@ -212,88 +758,20 @@ describe('UserService', () => {
       providerRepository.getOne.mockResolvedValue(null);
 
       await expect(
-        userService.completeProfile(userId, {
-          address,
-          service: 'Painting',
-          experience: '5 years',
-          workingHours: {
-            from: '09:00',
-            to: '17:00',
-          },
-        } as any),
+        userService.editProfile(userId, { bio: 'New bio' } as any),
       ).rejects.toThrow(NotFoundException);
     });
   });
 
-  // ======================================================
-  // 2. UPDATE LOCATION TESTS
-  // ======================================================
-
-  describe('updateLocation', () => {
-    const userId = 'user-id';
-
-    const body = {
-      longitude: 31.123,
-      latitude: 30.123,
-    };
-
-    // Successful location update
-    it('should update user location successfully', async () => {
-      const user = {
-        location: null,
-        save: vi.fn().mockResolvedValue(undefined),
-      };
-
-      userRepository.getOne.mockResolvedValue(user);
-
-      const result = await userService.updateLocation(userId, body as any);
-
-      expect(userRepository.getOne).toHaveBeenCalledWith({
-        _id: userId,
-      });
-
-      expect(user.location).toEqual({
-        type: 'Point',
-        coordinates: [body.longitude, body.latitude],
-      });
-
-      expect(user.save).toHaveBeenCalled();
-
-      expect(result).toEqual({
-        message: 'Location updated successfully',
-        location: {
-          type: 'Point',
-          coordinates: [body.longitude, body.latitude],
-        },
-      });
-    });
-
-    // User does not exist
-    it('should throw NotFoundException when user does not exist', async () => {
-      userRepository.getOne.mockResolvedValue(null);
-
-      await expect(
-        userService.updateLocation(userId, body as any),
-      ).rejects.toThrow(NotFoundException);
-    });
-  });
-
-  // ======================================================
-  // 3. GET ALL USERS TESTS
-  // ======================================================
+  // ============================================
+  // GET ALL USERS
+  // ============================================
 
   describe('getAllUsers', () => {
-    // Successful retrieval
     it('should retrieve all users successfully', async () => {
       const users = [
-        {
-          _id: 'user-1',
-          firstName: 'Ahmed',
-        },
-        {
-          _id: 'user-2',
-          firstName: 'Mohamed',
-        },
+        { _id: 'user-1', firstName: 'Ahmed' },
+        { _id: 'user-2', firstName: 'Mohamed' },
       ];
 
       userRepository.getAllUsers.mockResolvedValue(users);
@@ -309,7 +787,6 @@ describe('UserService', () => {
       });
     });
 
-    // Empty users list
     it('should return empty data when no users exist', async () => {
       userRepository.getAllUsers.mockResolvedValue([]);
 
@@ -323,14 +800,13 @@ describe('UserService', () => {
     });
   });
 
-  // ======================================================
-  // 4. GET USER BY ID TESTS
-  // ======================================================
+  // ============================================
+  // GET USER BY ID
+  // ============================================
 
   describe('getUserById', () => {
     const userId = new Types.ObjectId().toString();
 
-    // Successful retrieval
     it('should retrieve user by ID successfully', async () => {
       const user = {
         _id: userId,
@@ -358,7 +834,6 @@ describe('UserService', () => {
       });
     });
 
-    // Invalid MongoDB ObjectId
     it('should throw BadRequestException when user ID is invalid', async () => {
       await expect(userService.getUserById('invalid-id')).rejects.toThrow(
         BadRequestException,
@@ -367,7 +842,6 @@ describe('UserService', () => {
       expect(userRepository.getOne).not.toHaveBeenCalled();
     });
 
-    // User does not exist
     it('should throw NotFoundException when user does not exist', async () => {
       userRepository.getOne.mockResolvedValue(null);
 
@@ -377,9 +851,9 @@ describe('UserService', () => {
     });
   });
 
-  // ======================================================
-  // 5. UPLOAD IDENTITY IMAGES TESTS
-  // ======================================================
+  // ============================================
+  // UPLOAD IDENTITY IMAGES
+  // ============================================
 
   describe('uploadIdentityImages', () => {
     const userId = 'provider-id';
@@ -401,8 +875,7 @@ describe('UserService', () => {
       selfieImage: [selfieFile],
     };
 
-    // Successful identity image upload and AI verification
-    it('should upload identity images and save AI result successfully', async () => {
+    it('should upload identity images and save AI decision successfully', async () => {
       const provider = {
         idCardImageKey: null,
         selfieImageKey: null,
@@ -435,21 +908,17 @@ describe('UserService', () => {
 
       const result = await userService.uploadIdentityImages(userId, files);
 
-      // Provider lookup
       expect(providerRepository.getOne).toHaveBeenCalledWith({
         _id: userId,
       });
 
-      // Image validation
       expect(mocks.validateImage).toHaveBeenCalledTimes(2);
 
-      // AI verification
       expect(aiVerificationService.verifyIdentity).toHaveBeenCalledWith(
         idCardFile,
         selfieFile,
       );
 
-      // Cloudinary uploads
       expect(cloudinaryService.uploadImage).toHaveBeenCalledTimes(2);
 
       expect(cloudinaryService.uploadImage).toHaveBeenNthCalledWith(
@@ -464,10 +933,9 @@ describe('UserService', () => {
         'el-hirfawy/identity/selfies',
       );
 
-      // Provider data
       expect(provider.idCardImageKey).toBe(idCardUpload.public_id);
       expect(provider.selfieImageKey).toBe(selfieUpload.public_id);
-      expect(provider.aiResult).toBe(81.21);
+      expect(provider.aiResult).toBe('not_calibrated');
 
       expect(provider.save).toHaveBeenCalled();
 
@@ -476,14 +944,12 @@ describe('UserService', () => {
         data: {
           idCardImage: idCardUpload,
           selfieImage: selfieUpload,
-          aiResult: 81.21,
-          aiDecision: 'not_calibrated',
+          aiResult: 'not_calibrated',
           aiMessage: 'Identity analyzed successfully',
         },
       });
     });
 
-    // Missing identity images
     it('should throw BadRequestException when one or both images are missing', async () => {
       await expect(
         userService.uploadIdentityImages(userId, {
@@ -495,7 +961,6 @@ describe('UserService', () => {
       expect(aiVerificationService.verifyIdentity).not.toHaveBeenCalled();
     });
 
-    // Provider does not exist
     it('should throw NotFoundException when provider does not exist', async () => {
       providerRepository.getOne.mockResolvedValue(null);
 
@@ -507,7 +972,6 @@ describe('UserService', () => {
       expect(aiVerificationService.verifyIdentity).not.toHaveBeenCalled();
     });
 
-    // Invalid image
     it('should reject when image validation fails', async () => {
       providerRepository.getOne.mockResolvedValue({
         save: vi.fn(),
@@ -525,7 +989,6 @@ describe('UserService', () => {
       expect(cloudinaryService.uploadImage).not.toHaveBeenCalled();
     });
 
-    // AI verification returns unsuccessful response
     it('should throw BadRequestException when AI verification fails', async () => {
       providerRepository.getOne.mockResolvedValue({
         save: vi.fn(),
@@ -533,7 +996,8 @@ describe('UserService', () => {
 
       aiVerificationService.verifyIdentity.mockResolvedValue({
         success: false,
-        similarity_score: 0.8,
+        decision: 'failed',
+        message: 'Verification failed',
       });
 
       await expect(
@@ -543,15 +1007,33 @@ describe('UserService', () => {
       expect(cloudinaryService.uploadImage).not.toHaveBeenCalled();
     });
 
-    // AI returns invalid similarity score
-    it('should throw BadRequestException when AI similarity score is invalid', async () => {
+    it('should throw BadRequestException when AI decision is missing', async () => {
       providerRepository.getOne.mockResolvedValue({
         save: vi.fn(),
       });
 
       aiVerificationService.verifyIdentity.mockResolvedValue({
         success: true,
-        similarity_score: 1.5,
+        decision: '',
+        message: 'Invalid decision',
+      });
+
+      await expect(
+        userService.uploadIdentityImages(userId, files),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(cloudinaryService.uploadImage).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when AI decision is not a string', async () => {
+      providerRepository.getOne.mockResolvedValue({
+        save: vi.fn(),
+      });
+
+      aiVerificationService.verifyIdentity.mockResolvedValue({
+        success: true,
+        decision: null,
+        message: 'Invalid decision',
       });
 
       await expect(
@@ -562,9 +1044,9 @@ describe('UserService', () => {
     });
   });
 
-  // ======================================================
-  // 6. UPDATE PROFILE IMAGE TESTS
-  // ======================================================
+  // ============================================
+  // UPDATE PROFILE IMAGE
+  // ============================================
 
   describe('updateProfileImage', () => {
     const userId = 'user-id';
@@ -575,10 +1057,9 @@ describe('UserService', () => {
       buffer: Buffer.from('profile-image'),
     } as Express.Multer.File;
 
-    // Successful profile image update
     it('should update profile image successfully', async () => {
       const user = {
-        profileImageKey: null,
+        profileImageKey: null as string | null,
         save: vi.fn().mockResolvedValue(undefined),
       };
 
@@ -588,7 +1069,6 @@ describe('UserService', () => {
       };
 
       userRepository.getOne.mockResolvedValue(user);
-
       cloudinaryService.uploadImage.mockResolvedValue(uploadedImage);
 
       const result = await userService.updateProfileImage(userId, file);
@@ -611,7 +1091,6 @@ describe('UserService', () => {
       });
     });
 
-    // Delete old image after uploading new image
     it('should delete old profile image when it exists', async () => {
       const user = {
         profileImageKey: 'old-profile-image',
@@ -624,9 +1103,10 @@ describe('UserService', () => {
       };
 
       userRepository.getOne.mockResolvedValue(user);
-
       cloudinaryService.uploadImage.mockResolvedValue(uploadedImage);
-      cloudinaryService.deleteImage.mockResolvedValue({ result: 'ok' });
+      cloudinaryService.deleteImage.mockResolvedValue({
+        result: 'ok',
+      });
 
       await userService.updateProfileImage(userId, file);
 
@@ -638,7 +1118,6 @@ describe('UserService', () => {
       expect(user.save).toHaveBeenCalled();
     });
 
-    // Missing file
     it('should throw BadRequestException when profile image is missing', async () => {
       await expect(
         userService.updateProfileImage(userId, undefined as any),
@@ -647,7 +1126,6 @@ describe('UserService', () => {
       expect(userRepository.getOne).not.toHaveBeenCalled();
     });
 
-    // User does not exist
     it('should throw NotFoundException when user does not exist', async () => {
       userRepository.getOne.mockResolvedValue(null);
 
@@ -659,20 +1137,17 @@ describe('UserService', () => {
     });
   });
 
-  // ======================================================
-  // 7. GET PROFILE IMAGE TESTS
-  // ======================================================
+  // ============================================
+  // GET PROFILE IMAGE
+  // ============================================
 
   describe('getProfileImage', () => {
     const userId = 'user-id';
 
-    // Successful profile image retrieval
     it('should retrieve profile image successfully', async () => {
-      const user = {
+      userRepository.getOne.mockResolvedValue({
         profileImageKey: 'profile/profile-123',
-      };
-
-      userRepository.getOne.mockResolvedValue(user);
+      });
 
       const cloudinaryUrl = vi
         .spyOn(cloudinary, 'url')
@@ -696,7 +1171,6 @@ describe('UserService', () => {
       cloudinaryUrl.mockRestore();
     });
 
-    // Profile image does not exist
     it('should return null when user has no profile image', async () => {
       userRepository.getOne.mockResolvedValue({
         profileImageKey: null,
@@ -710,7 +1184,6 @@ describe('UserService', () => {
       });
     });
 
-    // User does not exist
     it('should throw NotFoundException when user does not exist', async () => {
       userRepository.getOne.mockResolvedValue(null);
 
@@ -720,16 +1193,13 @@ describe('UserService', () => {
     });
   });
 
-  // ======================================================
-  // 8. REMOVE TESTS
-  // ======================================================
+  // ============================================
+  // REMOVE
+  // ============================================
 
   describe('remove', () => {
-    // Successful remove response
     it('should return remove message', () => {
-      const result = userService.remove(1);
-
-      expect(result).toBe('This action removes a #1 user');
+      expect(userService.remove(1)).toBe('This action removes a #1 user');
     });
   });
 });

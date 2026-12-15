@@ -1,52 +1,34 @@
+import { Type } from 'class-transformer';
 import {
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
-  ValidateIf,
+  Min,
   ValidateNested,
 } from 'class-validator';
-
-import { Type } from 'class-transformer';
-
-class AddressDto {
-  @IsString()
-  @IsNotEmpty()
-  district: string;
-
-  @ValidateIf((_, value) => value !== undefined)
-  @IsString()
-  @IsNotEmpty()
-  street?: string;
-
-  @ValidateIf((_, value) => value !== undefined)
-  @IsString()
-  @IsNotEmpty()
-  apartment?: string;
-
-  @ValidateIf((_, value) => value !== undefined)
-  @IsString()
-  @IsNotEmpty()
-  floor?: string;
-}
+import { AddressDto } from './address.dto.js';
+import { LocationDto } from './location.dto.js';
 
 export class CompleteProfileDto {
-  @IsOptional()
   @IsString()
   @IsNotEmpty()
-  service?: string;
+  service: string;
 
-  @IsOptional()
   @IsNumber()
-  @IsNotEmpty()
-  experience?: number;
+  @Min(0)
+  experience: number;
 
-  @IsOptional()
   @IsString()
   @IsNotEmpty()
-  bio?: string;
+  bio: string;
 
   @ValidateNested()
   @Type(() => AddressDto)
   address: AddressDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => LocationDto)
+  location?: LocationDto;
 }

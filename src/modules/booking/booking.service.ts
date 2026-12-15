@@ -8,9 +8,9 @@ import {
 import { InjectConnection } from '@nestjs/mongoose';
 import type { ClientSession, Connection } from 'mongoose';
 import { Types } from 'mongoose';
+import { CloudinaryService } from '../../common/helpers/cloudinary.service.js';
 import { BookingStatus, UserRole } from '../../common/index.js';
 import { BookingRepository, ProviderRepository } from '../../models/index.js';
-import { CloudinaryService } from '../../common/helpers/cloudinary.service.js';
 
 const PLATFORM_FEE_RATE = 0.15;
 
@@ -58,9 +58,7 @@ export class BookingService {
     }
 
     if (!timeRegex.test(data.appointmentTime)) {
-      throw new BadRequestException(
-        'appointmentTime must be in HH:mm format',
-      );
+      throw new BadRequestException('appointmentTime must be in HH:mm format');
     }
 
     const fee = Math.round(data.agreedPricePiastres * PLATFORM_FEE_RATE);
@@ -114,7 +112,10 @@ export class BookingService {
     }
 
     // Require at least one before image
-    if (!booking.providerBeforeImages || booking.providerBeforeImages.length === 0) {
+    if (
+      !booking.providerBeforeImages ||
+      booking.providerBeforeImages.length === 0
+    ) {
       throw new ConflictException(
         'At least one before image is required to start the booking.',
       );
@@ -337,7 +338,10 @@ export class BookingService {
 
         // Require at least one after image when PROVIDER confirms completion
         if (isProvider) {
-          if (!booking.providerAfterImages || booking.providerAfterImages.length === 0) {
+          if (
+            !booking.providerAfterImages ||
+            booking.providerAfterImages.length === 0
+          ) {
             throw new ConflictException(
               'At least one after image is required for provider to confirm completion.',
             );
@@ -379,6 +383,7 @@ export class BookingService {
           const providerUpdated =
             await this.providerRepository.incrementCompletedServices(
               booking.providerId,
+              booking.agreedPricePiastres,
               session,
             );
 

@@ -8,11 +8,11 @@ import axios from 'axios';
 import FormData from 'form-data';
 import { CategoryService } from '../categories/categories.service.js';
 
-interface AiFaceMatchResponse {
+export interface AiFaceMatchResponse {
   success: boolean;
-  similarity_score: number;
   decision: string;
   message: string;
+  similarity_score?: number;
 }
 
 @Injectable()
@@ -57,10 +57,8 @@ export class AiVerificationService {
 
       if (
         !result.success ||
-        typeof result.similarity_score !== 'number' ||
-        !Number.isFinite(result.similarity_score) ||
-        result.similarity_score < 0 ||
-        result.similarity_score > 1
+        typeof result.decision !== 'string' ||
+        !result.decision.trim()
       ) {
         throw new InternalServerErrorException(
           'Invalid response from AI service',
