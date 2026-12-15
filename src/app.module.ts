@@ -1,3 +1,4 @@
+
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -15,6 +16,8 @@ import { ServiceRequestModule } from './modules/service-request/service-request.
 import { UserModule } from './modules/user/user.module.js';
 import { UserMongoModule } from './shared/index.js';
 import { ReviewModule } from './modules/review/review.module.js';
+import { ProviderPortfolioModule } from './modules/provider-portfolio/provider-portfolio.module.js';
+
 
 @Module({
   imports: [
@@ -45,6 +48,7 @@ import { ReviewModule } from './modules/review/review.module.js';
     OfferModule,
     ProviderOfferQuotaModule,
     ReviewModule,
+    ProviderPortfolioModule,
   ],
   controllers: [AppController],
   providers: [AppService],

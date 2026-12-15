@@ -24,3 +24,14 @@ export * from './quota/provider-offer-quota.schema.js';
 
 export * from './booking/booking.repository.js';
 export * from './booking/booking.schema.js';
+
+export * from './provider-portfolio/portfolio.shared.js';
+
+export * from './provider-portfolio/provider-portfolio.schema.js';
+export * from './provider-portfolio/provider-portfolio.repository.js';
+
+export * from './provider-portfolio/portfolio-project.schema.js';
+export * from './provider-portfolio/portfolio-project.repository.js';
+
+export * from './provider-portfolio/portfolio-cleanup-job.schema.js';
+export * from './provider-portfolio/portfolio-cleanup-job.repository.js';
