@@ -12,8 +12,10 @@ import { OfferModule } from './modules/offers/offer.module.js';
 import { ProviderOfferQuotaModule } from './modules/provider-offer-quota/provider-offer-quota.module.js';
 import { ProviderModule } from './modules/provider/provider.module.js';
 import { ServiceRequestModule } from './modules/service-request/service-request.module.js';
+import { ReviewModule } from './modules/review/review.module.js';
 import { UserModule } from './modules/user/user.module.js';
 import { UserMongoModule } from './shared/index.js';
+import { ProviderPortfolioModule } from './modules/provider-portfolio/provider-portfolio.module.js';
 
 @Module({
   imports: [
@@ -41,8 +43,10 @@ import { UserMongoModule } from './shared/index.js';
     CategoriesModule,
     ServiceRequestModule,
     AiModule,
+   ReviewModule,
     OfferModule,
     ProviderOfferQuotaModule,
+     ProviderPortfolioModule,
   ],
   controllers: [AppController],
   providers: [AppService],
