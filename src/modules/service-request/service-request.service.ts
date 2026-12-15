@@ -1,4 +1,3 @@
-
 import {
   BadRequestException,
   ConflictException,
@@ -110,11 +109,7 @@ export class ServiceRequestService {
       throw new BadRequestException('Address district is required');
     }
 
-    const optionalFields = [
-      address.street,
-      address.apartment,
-      address.floor,
-    ];
+    const optionalFields = [address.street, address.apartment, address.floor];
 
     for (const field of optionalFields) {
       if (field !== undefined && (typeof field !== 'string' || !field.trim())) {
@@ -133,9 +128,7 @@ export class ServiceRequestService {
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
     if (!datePattern.test(startDate) || !datePattern.test(endDate)) {
-      throw new BadRequestException(
-        'Dates must be in YYYY-MM-DD format',
-      );
+      throw new BadRequestException('Dates must be in YYYY-MM-DD format');
     }
 
     const isValidDate = (value: string): boolean => {
@@ -152,9 +145,7 @@ export class ServiceRequestService {
     }
 
     if (endDate < startDate) {
-      throw new BadRequestException(
-        'End date cannot be before start date',
-      );
+      throw new BadRequestException('End date cannot be before start date');
     }
   }
 
@@ -166,15 +157,11 @@ export class ServiceRequestService {
     const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 
     if (!timePattern.test(startTime) || !timePattern.test(endTime)) {
-      throw new BadRequestException(
-        'Times must be in HH:mm format',
-      );
+      throw new BadRequestException('Times must be in HH:mm format');
     }
 
     if (endTime <= startTime) {
-      throw new BadRequestException(
-        'End time must be after start time',
-      );
+      throw new BadRequestException('End time must be after start time');
     }
   }
 
@@ -200,9 +187,7 @@ export class ServiceRequestService {
       createDto.address !== undefined && createDto.address !== null;
 
     if (!hasLocation && !hasAddress) {
-      throw new BadRequestException(
-        'Either location or address is required',
-      );
+      throw new BadRequestException('Either location or address is required');
     }
 
     if (hasLocation) {
@@ -223,10 +208,7 @@ export class ServiceRequestService {
         ? {
             location: {
               type: 'Point',
-              coordinates: [
-                location!.coordinates[0],
-                location!.coordinates[1],
-              ],
+              coordinates: [location!.coordinates[0], location!.coordinates[1]],
             },
           }
         : {}),
@@ -308,14 +290,17 @@ export class ServiceRequestService {
     }
 
     // Check total image count would not exceed limit
-    const existingRequest = await this.serviceRequestRepository.findById(requestId);
+    const existingRequest =
+      await this.serviceRequestRepository.findById(requestId);
     if (!existingRequest) {
       throw new NotFoundException('Service request not found');
     }
 
     // Verify ownership
-    if (existingRequest.customer.toString() !== customerId) {
-      throw new ForbiddenException('You can only upload images to your own service requests');
+    if (existingRequest.customer.toString() !== customerId.toString()) {
+      throw new ForbiddenException(
+        'You can only upload images to your own service requests',
+      );
     }
 
     // Check status - only allow uploads for PENDING requests (customer can still make changes)
@@ -336,7 +321,10 @@ export class ServiceRequestService {
     const uploadedImages: { public_id: string; secure_url: string }[] = [];
     try {
       for (const file of files) {
-        const result = await this.cloudinaryService.uploadImage(file, CUSTOMER_IMAGES_FOLDER);
+        const result = await this.cloudinaryService.uploadImage(
+          file,
+          CUSTOMER_IMAGES_FOLDER,
+        );
         uploadedImages.push(result);
       }
     } catch (error) {
@@ -367,7 +355,10 @@ export class ServiceRequestService {
         try {
           await this.cloudinaryService.deleteImage(uploaded.public_id);
         } catch (cleanupError) {
-          console.error('Failed to cleanup Cloudinary image after DB failure:', cleanupError);
+          console.error(
+            'Failed to cleanup Cloudinary image after DB failure:',
+            cleanupError,
+          );
         }
       }
       throw new ConflictException('Failed to save images to service request');
