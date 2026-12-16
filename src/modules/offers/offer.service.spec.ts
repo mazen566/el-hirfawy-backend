@@ -96,6 +96,7 @@ describe('OfferService', () => {
       findPendingByProvider: vi.fn().mockResolvedValue([]),
       countPendingByProvider: vi.fn().mockResolvedValue(0),
       findPendingByServiceRequest: vi.fn().mockResolvedValue([]),
+      findAvailableServiceRequests: vi.fn().mockResolvedValue([]),
       updateOne: vi.fn().mockResolvedValue(makeOffer()),
       updateMany: vi.fn().mockResolvedValue({ modifiedCount: 1 }),
       findExpiredPendingOffers: vi.fn().mockResolvedValue([]),
@@ -866,6 +867,149 @@ describe('OfferService', () => {
       await expect(
         service.getPendingCountByProvider('invalid-id'),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ==========================================
+  // FIND AVAILABLE REQUESTS
+  // ==========================================
+
+  describe('findAvailableRequests', () => {
+    it('should return only PENDING service requests', async () => {
+      const pendingRequest = makeServiceRequest({ status: ServiceRequestStatus.PENDING });
+      const bookedRequest = makeServiceRequest({ status: ServiceRequestStatus.BOOKED });
+
+      offerRepository.findAvailableServiceRequests.mockResolvedValue([pendingRequest]);
+
+      const result = await service.findAvailableRequests(providerId);
+
+      expect(offerRepository.findAvailableServiceRequests).toHaveBeenCalledWith(providerId);
+      expect(result).toHaveLength(1);
+      expect(result[0].status).toBe(ServiceRequestStatus.PENDING);
+    });
+
+    it('should exclude requests where provider has PENDING offer', async () => {
+      const requestWithPendingOffer = makeServiceRequest({ _id: new Types.ObjectId('6af0b0d48a7264b67ecdd2dd') });
+      const requestWithoutOffer = makeServiceRequest({ _id: new Types.ObjectId('6af0b0d48a7264b67ecdd2de') });
+
+      offerRepository.findAvailableServiceRequests.mockResolvedValue([requestWithoutOffer]);
+
+      const result = await service.findAvailableRequests(providerId);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]._id.toString()).toBe('6af0b0d48a7264b67ecdd2de');
+    });
+
+    it('should not exclude requests with only REJECTED offer', async () => {
+      const requestWithRejectedOffer = makeServiceRequest({ _id: new Types.ObjectId('6af0b0d48a7264b67ecdd2dd') });
+
+      offerRepository.findAvailableServiceRequests.mockResolvedValue([requestWithRejectedOffer]);
+
+      const result = await service.findAvailableRequests(providerId);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]._id.toString()).toBe('6af0b0d48a7264b67ecdd2dd');
+    });
+
+    it('should not exclude requests with only WITHDRAWN offer', async () => {
+      const requestWithWithdrawnOffer = makeServiceRequest({ _id: new Types.ObjectId('6af0b0d48a7264b67ecdd2df') });
+
+      offerRepository.findAvailableServiceRequests.mockResolvedValue([requestWithWithdrawnOffer]);
+
+      const result = await service.findAvailableRequests(providerId);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]._id.toString()).toBe('6af0b0d48a7264b67ecdd2df');
+    });
+
+    it('should not exclude requests with only EXPIRED offer', async () => {
+      const requestWithExpiredOffer = makeServiceRequest({ _id: new Types.ObjectId('6af0b0d48a7264b67ecdd2d0') });
+
+      offerRepository.findAvailableServiceRequests.mockResolvedValue([requestWithExpiredOffer]);
+
+      const result = await service.findAvailableRequests(providerId);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]._id.toString()).toBe('6af0b0d48a7264b67ecdd2d0');
+    });
+
+    it('should include correct offersCount', async () => {
+      const request = makeServiceRequest({ _id: new Types.ObjectId('6af0b0d48a7264b67ecdd2dd') });
+      const requestsWithCount = [{ ...request, offersCount: 3 }];
+
+      offerRepository.findAvailableServiceRequests.mockResolvedValue(requestsWithCount);
+
+      const result = await service.findAvailableRequests(providerId);
+
+      expect(result[0].offersCount).toBe(3);
+    });
+
+    it('should include customer name and category population', async () => {
+      const request = makeServiceRequest({
+        _id: new Types.ObjectId('6af0b0d48a7264b67ecdd2dd'),
+        customer: { _id: new Types.ObjectId(customerId), firstName: 'Ahmed', lastName: 'Ali' },
+        category: { _id: new Types.ObjectId('6aea6eb4160bf14f2c57de52'), name: 'Plumbing' },
+      });
+
+      offerRepository.findAvailableServiceRequests.mockResolvedValue([request]);
+
+      const result = await service.findAvailableRequests(providerId);
+
+      expect(result[0].customer).toBeDefined();
+      expect(result[0].customer.firstName).toBe('Ahmed');
+      expect(result[0].customer.lastName).toBe('Ali');
+      expect(result[0].category).toBeDefined();
+      expect(result[0].category.name).toBe('Plumbing');
+    });
+
+    it('should map address, location, preferredDate, preferredTime, images, and price fields correctly', async () => {
+      const request = makeServiceRequest({
+        _id: new Types.ObjectId('6af0b0d48a7264b67ecdd2dd'),
+        title: 'Test Request',
+        description: 'Test Description',
+        address: { district: 'Maadi', street: 'Street 9', apartment: '5', floor: '2' },
+        location: { type: 'Point', coordinates: [31.2, 30.0] },
+        preferredDate: { startDate: '2025-12-20', endDate: '2025-12-22' },
+        preferredTime: { startTime: '09:00', endTime: '14:00' },
+        images: ['img1.jpg', 'img2.jpg'],
+        aiEstimatedMinPiastres: 50000,
+        aiEstimatedMaxPiastres: 80000,
+        customerOfferPiastres: 65000,
+      });
+
+      offerRepository.findAvailableServiceRequests.mockResolvedValue([request]);
+
+      const result = await service.findAvailableRequests(providerId);
+
+      expect(result[0].title).toBe('Test Request');
+      expect(result[0].description).toBe('Test Description');
+      expect(result[0].address).toEqual({ district: 'Maadi', street: 'Street 9', apartment: '5', floor: '2' });
+      expect(result[0].location).toEqual({ type: 'Point', coordinates: [31.2, 30.0] });
+      expect(result[0].preferredDate).toEqual({ startDate: '2025-12-20', endDate: '2025-12-22' });
+      expect(result[0].preferredTime).toEqual({ startTime: '09:00', endTime: '14:00' });
+      expect(result[0].images).toEqual(['img1.jpg', 'img2.jpg']);
+      expect(result[0].aiEstimatedMinPiastres).toBe(50000);
+      expect(result[0].aiEstimatedMaxPiastres).toBe(80000);
+      expect(result[0].customerOfferPiastres).toBe(65000);
+    });
+
+    it('should return empty array when no available requests', async () => {
+      offerRepository.findAvailableServiceRequests.mockResolvedValue([]);
+
+      const result = await service.findAvailableRequests(providerId);
+
+      expect(result).toEqual([]);
+    });
+
+    it('should throw BadRequestException when provider ID is invalid', async () => {
+      await expect(service.findAvailableRequests('invalid-id')).rejects.toThrow(BadRequestException);
+      expect(offerRepository.findAvailableServiceRequests).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository errors', async () => {
+      offerRepository.findAvailableServiceRequests.mockRejectedValue(new Error('DB error'));
+
+      await expect(service.findAvailableRequests(providerId)).rejects.toThrow('DB error');
     });
   });
 });

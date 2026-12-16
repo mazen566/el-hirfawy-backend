@@ -38,6 +38,13 @@ export class OfferController {
     return this.offerService.findByProvider(user._id);
   }
 
+  // Get available service requests for provider (requests they haven't offered on yet)
+  @Get('available')
+  @Auth(UserRole.PROVIDER)
+  async findAvailableRequests(@User() user: any) {
+    return this.offerService.findAvailableRequests(user._id);
+  }
+
   // Customer sees all offers for their request.
   // Provider sees only their own offer for that request.
   @Get('service-request/:serviceRequestId')

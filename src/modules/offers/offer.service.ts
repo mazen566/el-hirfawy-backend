@@ -717,4 +717,14 @@ export class OfferService {
 
     return this.offerRepository.countPendingByProvider(providerId);
   }
+
+  // --------------------------------------------------
+  // GET AVAILABLE SERVICE REQUESTS FOR PROVIDER
+  // --------------------------------------------------
+
+  async findAvailableRequests(providerId: string) {
+    this.validateObjectId(providerId, 'Provider ID');
+
+    return this.offerRepository.findAvailableServiceRequests(providerId);
+  }
 }
