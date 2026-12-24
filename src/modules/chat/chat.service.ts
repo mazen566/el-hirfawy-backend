@@ -25,7 +25,7 @@ export class ChatService {
   }
 
   private get headers() {
-    const apiKey = process.env.AI_SERVICE_API_KEY;
+    const apiKey = process.env.AI_SERVICE_API_KEY_2;
 
     if (!apiKey) {
       throw new InternalServerErrorException('AI Chat API key is missing');
