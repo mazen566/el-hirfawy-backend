@@ -17,6 +17,7 @@ import { UserModule } from './modules/user/user.module.js';
 import { UserMongoModule } from './shared/index.js';
 import { ReviewModule } from './modules/review/review.module.js';
 import { ProviderPortfolioModule } from './modules/provider-portfolio/provider-portfolio.module.js';
+import { ChatModule } from './modules/chat/chat.module.js';
 
 
 @Module({
@@ -49,6 +50,7 @@ import { ProviderPortfolioModule } from './modules/provider-portfolio/provider-p
     ProviderOfferQuotaModule,
     ReviewModule,
     ProviderPortfolioModule,
+    ChatModule,
   ],
   controllers: [AppController],
   providers: [AppService],

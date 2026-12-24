@@ -3,7 +3,6 @@ import {
   InternalServerErrorException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-
 import axios from 'axios';
 import FormData from 'form-data';
 import { CategoryService } from '../categories/categories.service.js';
