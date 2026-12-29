@@ -61,7 +61,7 @@ export class Provider extends User {
   ratingAvg: number;
   ratingCount: number;
   totalCompletedServices: number;
-  totalCompletedBookingAmountPiastres: number;
+  totalCompletedBookingAmount: number;
 }
 
 export class Admin extends User {}

@@ -83,7 +83,7 @@ export class AuthFactoryService {
     provider.ratingAvg = 0;
     provider.ratingCount = 0;
     provider.totalCompletedServices = 0;
-    provider.totalCompletedBookingAmountPiastres = 0;
+    provider.totalCompletedBookingAmount = 0;
 
     // Profile fields - completed later
     provider.experience = null;

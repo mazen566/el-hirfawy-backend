@@ -41,10 +41,15 @@ export class Booking {
 
   @Prop({
     type: Number,
-    min: 0,
+    min: 0.01,
     required: true,
+    validate: {
+      validator: (value: number) =>
+        Math.abs(value * 100 - Math.round(value * 100)) < 1e-8,
+      message: 'Agreed price must have at most 2 decimal places',
+    },
   })
-  agreedPricePiastres: number;
+  agreedPrice: number;
 
   @Prop({
     type: Number,
@@ -59,8 +64,13 @@ export class Booking {
     type: Number,
     min: 0,
     required: true,
+    validate: {
+      validator: (value: number) =>
+        Math.abs(value * 100 - Math.round(value * 100)) < 1e-8,
+      message: 'Platform fee must have at most 2 decimal places',
+    },
   })
-  platformFeeAmountPiastres: number;
+  platformFeeAmount: number;
 
   @Prop({
     type: String,

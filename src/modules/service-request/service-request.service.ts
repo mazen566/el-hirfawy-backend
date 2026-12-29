@@ -36,12 +36,18 @@ export class ServiceRequestService {
     maxPrice: number,
     customerOffer: number,
   ): void {
+    const isValidAmount = (value: number) =>
+      Number.isFinite(value) &&
+      Math.abs(value * 100 - Math.round(value * 100)) < 1e-8;
+
     if (
-      !Number.isInteger(minPrice) ||
-      !Number.isInteger(maxPrice) ||
-      !Number.isInteger(customerOffer)
+      !isValidAmount(minPrice) ||
+      !isValidAmount(maxPrice) ||
+      !isValidAmount(customerOffer)
     ) {
-      throw new BadRequestException('Prices must be integers in piastres');
+      throw new BadRequestException(
+        'Prices must be valid EGP amounts with at most 2 decimal places',
+      );
     }
 
     if (minPrice <= 0 || maxPrice <= 0 || customerOffer <= 0) {
@@ -172,9 +178,9 @@ export class ServiceRequestService {
     this.validateId(customerId);
 
     this.validatePrices(
-      createDto.aiEstimatedMinPiastres,
-      createDto.aiEstimatedMaxPiastres,
-      createDto.customerOfferPiastres,
+      createDto.aiEstimatedMin,
+      createDto.aiEstimatedMax,
+      createDto.customerOffer,
     );
 
     this.validatePreferredDate(createDto.preferredDate);

@@ -83,8 +83,13 @@ export class Provider extends User {
     type: Number,
     default: 0,
     min: 0,
+    validate: {
+      validator: (value: number) =>
+        Math.abs(value * 100 - Math.round(value * 100)) < 1e-8,
+      message: 'Amount must have at most 2 decimal places',
+    },
   })
-  totalCompletedBookingAmountPiastres: number;
+  totalCompletedBookingAmount: number;
 
   // Availability
 

@@ -1,12 +1,19 @@
-import { IsInt, IsMongoId, Min, IsString, Matches, IsNotEmpty } from 'class-validator';
+import {
+  IsMongoId,
+  IsNotEmpty,
+  IsNumber,
+  IsString,
+  Matches,
+  Min,
+} from 'class-validator';
 
 export class CreateOfferDto {
   @IsMongoId()
   serviceRequest: string;
 
-  @IsInt()
-  @Min(1)
-  proposedPricePiastres: number;
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  proposedPrice: number;
 
   @IsString()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, {

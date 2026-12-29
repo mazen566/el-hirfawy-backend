@@ -110,11 +110,13 @@ export class OfferService {
     this.validateObjectId(dto.serviceRequest, 'Service Request ID');
 
     if (
-      !Number.isInteger(dto.proposedPricePiastres) ||
-      dto.proposedPricePiastres <= 0
+      !Number.isFinite(dto.proposedPrice) ||
+      dto.proposedPrice <= 0 ||
+      Math.abs(dto.proposedPrice * 100 - Math.round(dto.proposedPrice * 100)) >=
+        1e-8
     ) {
       throw new BadRequestException(
-        'Proposed price must be a positive integer.',
+        'Proposed price must be a valid positive EGP amount with at most 2 decimal places.',
       );
     }
 
@@ -129,9 +131,7 @@ export class OfferService {
     }
 
     if (!timeRegex.test(dto.appointmentTime)) {
-      throw new BadRequestException(
-        'appointmentTime must be in HH:mm format',
-      );
+      throw new BadRequestException('appointmentTime must be in HH:mm format');
     }
 
     if (!dto.description || dto.description.trim() === '') {
@@ -150,10 +150,10 @@ export class OfferService {
       }
 
       if (
-        !Number.isFinite(request.aiEstimatedMinPiastres) ||
-        !Number.isFinite(request.aiEstimatedMaxPiastres) ||
-        request.aiEstimatedMinPiastres <= 0 ||
-        request.aiEstimatedMaxPiastres < request.aiEstimatedMinPiastres
+        !Number.isFinite(request.aiEstimatedMin) ||
+        !Number.isFinite(request.aiEstimatedMax) ||
+        request.aiEstimatedMin <= 0 ||
+        request.aiEstimatedMax < request.aiEstimatedMin
       ) {
         throw new BadRequestException(
           'The AI estimated price range is invalid.',
@@ -161,8 +161,8 @@ export class OfferService {
       }
 
       if (
-        dto.proposedPricePiastres < request.aiEstimatedMinPiastres ||
-        dto.proposedPricePiastres > request.aiEstimatedMaxPiastres
+        dto.proposedPrice < request.aiEstimatedMin ||
+        dto.proposedPrice > request.aiEstimatedMax
       ) {
         throw new BadRequestException(
           'Proposed price must be within the AI estimated price range.',
@@ -187,15 +187,14 @@ export class OfferService {
       const [appointmentHour, appointmentMinute] = dto.appointmentTime
         .split(':')
         .map(Number);
-      const [preferredStartHour, preferredStartMinute] = request.preferredTime.startTime
-        .split(':')
-        .map(Number);
-      const [preferredEndHour, preferredEndMinute] = request.preferredTime.endTime
-        .split(':')
-        .map(Number);
+      const [preferredStartHour, preferredStartMinute] =
+        request.preferredTime.startTime.split(':').map(Number);
+      const [preferredEndHour, preferredEndMinute] =
+        request.preferredTime.endTime.split(':').map(Number);
 
       const appointmentMinutes = appointmentHour * 60 + appointmentMinute;
-      const preferredStartMinutes = preferredStartHour * 60 + preferredStartMinute;
+      const preferredStartMinutes =
+        preferredStartHour * 60 + preferredStartMinute;
       const preferredEndMinutes = preferredEndHour * 60 + preferredEndMinute;
 
       if (
@@ -253,7 +252,7 @@ export class OfferService {
           {
             provider: new Types.ObjectId(providerId),
             serviceRequest: new Types.ObjectId(dto.serviceRequest),
-            proposedPricePiastres: dto.proposedPricePiastres,
+            proposedPrice: dto.proposedPrice,
             appointmentDate: dto.appointmentDate,
             appointmentTime: dto.appointmentTime,
             description: dto.description,
@@ -426,7 +425,7 @@ export class OfferService {
           serviceRequestId: request._id,
           customerId: request.customer,
           providerId: offer.provider,
-          agreedPricePiastres: offer.proposedPricePiastres,
+          agreedPrice: offer.proposedPrice,
           appointmentDate: offer.appointmentDate,
           appointmentTime: offer.appointmentTime,
         },
@@ -463,8 +462,7 @@ export class OfferService {
         serviceRequest: updatedRequest,
         rejectedOffersCount: Math.max(0, pendingOffers.length - 1),
         booking,
-        bookingNote:
-          'Booking creation will be integrated after reviewing BookingService.',
+        bookingNote: 'Booking has been created successfully.',
       };
     });
   }

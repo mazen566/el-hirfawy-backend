@@ -1,4 +1,3 @@
-
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Schema as MongooseSchema, Types } from 'mongoose';
 
@@ -85,23 +84,41 @@ export class ServiceRequest {
   @Prop({
     type: Number,
     required: true,
-    min: 0,
+    min: 0.01,
+    validate: {
+      validator: (value: number) =>
+        Number.isFinite(value) &&
+        Math.abs(value * 100 - Math.round(value * 100)) < 1e-8,
+      message: 'Price must have at most 2 decimal places.',
+    },
   })
-  aiEstimatedMinPiastres: number;
+  aiEstimatedMin: number;
 
   @Prop({
     type: Number,
     required: true,
-    min: 0,
+    min: 0.01,
+    validate: {
+      validator: (value: number) =>
+        Number.isFinite(value) &&
+        Math.abs(value * 100 - Math.round(value * 100)) < 1e-8,
+      message: 'Price must have at most 2 decimal places.',
+    },
   })
-  aiEstimatedMaxPiastres: number;
+  aiEstimatedMax: number;
 
   @Prop({
     type: Number,
     required: true,
-    min: 0,
+    min: 0.01,
+    validate: {
+      validator: (value: number) =>
+        Number.isFinite(value) &&
+        Math.abs(value * 100 - Math.round(value * 100)) < 1e-8,
+      message: 'Price must have at most 2 decimal places.',
+    },
   })
-  customerOfferPiastres: number;
+  customerOffer: number;
 
   @Prop({
     type: {

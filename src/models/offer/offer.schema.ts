@@ -25,13 +25,15 @@ export class Offer {
   @Prop({
     type: Number,
     required: true,
-    min: 1,
+    min: 0.01,
     validate: {
-      validator: Number.isInteger,
-      message: 'Proposed price must be an integer.',
+      validator: (value: number) =>
+        Number.isFinite(value) &&
+        Math.abs(value * 100 - Math.round(value * 100)) < 1e-8,
+      message: 'Proposed price must have at most 2 decimal places.',
     },
   })
-  proposedPricePiastres: number;
+  proposedPrice: number;
 
   @Prop({
     type: String,

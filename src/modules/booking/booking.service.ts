@@ -14,6 +14,11 @@ import { BookingRepository, ProviderRepository } from '../../models/index.js';
 
 const PLATFORM_FEE_RATE = 0.15;
 
+const isValidAmount = (value: number): boolean =>
+  Number.isFinite(value) &&
+  value > 0 &&
+  Math.abs(value * 100 - Math.round(value * 100)) < 1e-8;
+
 const BEFORE_IMAGES_FOLDER = 'el-hirfawy/booking/provider-before-images';
 const AFTER_IMAGES_FOLDER = 'el-hirfawy/booking/provider-after-images';
 
@@ -28,22 +33,20 @@ export class BookingService {
   ) {}
 
   // Called internally when a customer accepts an offer.
+  // Called internally when a customer accepts an offer.
   async create(
     data: {
       offerId: Types.ObjectId;
       serviceRequestId: Types.ObjectId;
       customerId: Types.ObjectId;
       providerId: Types.ObjectId;
-      agreedPricePiastres: number;
+      agreedPrice: number;
       appointmentDate: string;
       appointmentTime: string;
     },
     session?: ClientSession,
   ) {
-    if (
-      !Number.isInteger(data.agreedPricePiastres) ||
-      data.agreedPricePiastres <= 0
-    ) {
+    if (!this.isValidAmount(data.agreedPrice)) {
       throw new BadRequestException('Invalid agreed price.');
     }
 
@@ -61,16 +64,25 @@ export class BookingService {
       throw new BadRequestException('appointmentTime must be in HH:mm format');
     }
 
-    const fee = Math.round(data.agreedPricePiastres * PLATFORM_FEE_RATE);
+    // Calculate platform fee in EGP (2 decimal places)
+    const fee = Math.round(data.agreedPrice * PLATFORM_FEE_RATE * 100) / 100;
 
     return this.bookingRepository.create(
       {
         ...data,
         platformFeeRate: PLATFORM_FEE_RATE,
-        platformFeeAmountPiastres: fee,
+        platformFeeAmount: fee,
         status: BookingStatus.CONFIRMED,
       },
       session,
+    );
+  }
+
+  private isValidAmount(value: number): boolean {
+    return (
+      Number.isFinite(value) &&
+      value > 0 &&
+      Math.abs(value * 100 - Math.round(value * 100)) < 1e-8
     );
   }
 
@@ -383,7 +395,7 @@ export class BookingService {
           const providerUpdated =
             await this.providerRepository.incrementCompletedServices(
               booking.providerId,
-              booking.agreedPricePiastres,
+              booking.agreedPrice,
               session,
             );
 

@@ -14,7 +14,7 @@ export class ProviderRepository extends AbstractRepository<Provider> {
 
   async incrementCompletedServices(
     providerId: Types.ObjectId,
-    amountPiastres: number,
+    amount: number,
     session: ClientSession,
   ) {
     return this.providerModel.findByIdAndUpdate(
@@ -22,7 +22,7 @@ export class ProviderRepository extends AbstractRepository<Provider> {
       {
         $inc: {
           totalCompletedServices: 1,
-          totalCompletedBookingAmountPiastres: amountPiastres,
+          totalCompletedBookingAmount: amount,
         },
       },
       {

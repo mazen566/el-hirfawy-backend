@@ -82,17 +82,17 @@ export class CreateServiceRequestDto {
   @IsNotEmpty()
   description: string;
 
-  @IsInt()
-  @Min(1)
-  aiEstimatedMinPiastres: number;
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  aiEstimatedMin: number;
 
-  @IsInt()
-  @Min(1)
-  aiEstimatedMaxPiastres: number;
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  aiEstimatedMax: number;
 
-  @IsInt()
-  @Min(1)
-  customerOfferPiastres: number;
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  customerOffer: number;
 
   @IsOptional()
   @ValidateNested()
