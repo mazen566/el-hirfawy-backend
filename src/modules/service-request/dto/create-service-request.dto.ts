@@ -90,9 +90,9 @@ export class CreateServiceRequestDto {
   @Min(0.01)
   aiEstimatedMax: number;
 
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0.01)
-  customerOffer: number;
+  // @IsNumber({ maxDecimalPlaces: 2 })
+  // @Min(0.01)
+  // customerOffer: number;
 
   @IsOptional()
   @ValidateNested()

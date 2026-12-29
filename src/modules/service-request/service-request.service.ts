@@ -34,7 +34,7 @@ export class ServiceRequestService {
   private validatePrices(
     minPrice: number,
     maxPrice: number,
-    customerOffer: number,
+    // customerOffer: number,
   ): void {
     const isValidAmount = (value: number) =>
       Number.isFinite(value) &&
@@ -42,15 +42,14 @@ export class ServiceRequestService {
 
     if (
       !isValidAmount(minPrice) ||
-      !isValidAmount(maxPrice) ||
-      !isValidAmount(customerOffer)
+      !isValidAmount(maxPrice) 
     ) {
       throw new BadRequestException(
         'Prices must be valid EGP amounts with at most 2 decimal places',
       );
     }
 
-    if (minPrice <= 0 || maxPrice <= 0 || customerOffer <= 0) {
+    if (minPrice <= 0 || maxPrice <= 0) {
       throw new BadRequestException('Prices must be greater than zero');
     }
 
@@ -60,11 +59,11 @@ export class ServiceRequestService {
       );
     }
 
-    if (customerOffer < minPrice || customerOffer > maxPrice) {
-      throw new BadRequestException(
-        'Customer offer must be within the AI estimated price range',
-      );
-    }
+    // if (customerOffer < minPrice || customerOffer > maxPrice) {
+    //   throw new BadRequestException(
+    //     'Customer offer must be within the AI estimated price range',
+    //   );
+    // }
   }
 
   private validateLocation(
@@ -180,7 +179,7 @@ export class ServiceRequestService {
     this.validatePrices(
       createDto.aiEstimatedMin,
       createDto.aiEstimatedMax,
-      createDto.customerOffer,
+      // createDto.customerOffer,
     );
 
     this.validatePreferredDate(createDto.preferredDate);
