@@ -10,6 +10,7 @@ import {
   CloudinaryService,
   UserRole,
   validateImage,
+  VerificationStatus,
 } from '../../common/index.js';
 import { ProviderRepository, UserRepository } from '../../models/index.js';
 import { AiVerificationService } from '../ai/ai.service.js';
@@ -329,7 +330,9 @@ export class UserService {
       _id: userId,
     });
 
-    if (!provider) throw new NotFoundException('Provider profile not found');
+    if (!provider) {
+      throw new NotFoundException('Provider profile not found');
+    }
 
     await Promise.all([
       validateImage(files.idCardImage[0]),
@@ -341,15 +344,26 @@ export class UserService {
       files.selfieImage[0],
     );
 
-    if (
-      !aiResponse.success ||
-      typeof aiResponse.decision !== 'string' ||
-      !aiResponse.decision.trim()
-    ) {
+    if (!aiResponse.success || typeof aiResponse.decision !== 'string') {
       throw new BadRequestException('AI identity verification failed');
     }
 
-    const aiResult = aiResponse.decision.trim();
+    const aiResult = aiResponse.decision.trim().toLowerCase();
+
+    let verificationStatus: VerificationStatus;
+
+    switch (aiResult) {
+      case 'match':
+        verificationStatus = VerificationStatus.APPROVED;
+        break;
+
+      case 'not_match':
+        verificationStatus = VerificationStatus.REJECTED;
+        break;
+
+      default:
+        throw new BadRequestException('Invalid AI verification decision');
+    }
 
     const [idCard, selfie] = await Promise.all([
       this.cloudinaryService.uploadImage(
@@ -365,16 +379,27 @@ export class UserService {
     provider.idCardImageKey = idCard.public_id;
     provider.selfieImageKey = selfie.public_id;
     provider.aiResult = aiResult;
+    provider.verificationStatus = verificationStatus;
+
+    // AI verification does not require admin approval.
+    provider.verifiedBy = undefined;
+
+    if (verificationStatus === VerificationStatus.APPROVED) {
+      provider.verifiedAt = new Date();
+      provider.rejectionReason = undefined;
+    } else {
+      provider.verifiedAt = undefined;
+      provider.rejectionReason =
+        aiResponse.message?.trim() || 'Identity verification failed';
+    }
 
     await provider.save();
 
     return {
-      message: 'Identity images uploaded and analyzed successfully',
+      message: 'Identity verification completed',
       data: {
-        idCardImage: idCard,
-        selfieImage: selfie,
-        aiResult,
-        // aiDecision: aiResponse.decision,
+        verificationStatus: provider.verificationStatus,
+        aiResult: provider.aiResult,
         aiMessage: aiResponse.message,
       },
     };
